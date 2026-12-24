@@ -1,6 +1,6 @@
-import { API_URL,CURRENT_RELEASE,RELEASES } from "./lib/drago-version.js?v=1.1.0";
-import { sanitizeRecord } from "./lib/drago-record.js?v=1.1.0";
-import { summarizeVersions } from "./lib/drago-metrics.js?v=1.1.0";
+import { API_URL,CURRENT_RELEASE,RELEASES } from "./lib/drago-version.js?v=2.0.0";
+import { sanitizeRecord } from "./lib/drago-record.js?v=2.0.0";
+import { summarizeVersions } from "./lib/drago-metrics.js?v=2.0.0";
 const PREFIX="frostguard:drago:run:";
 const root=document.getElementById("drago-dashboard"),status=document.getElementById("drago-status");
 const source=new URLSearchParams(location.search).get("dragoqa")==="1"?"qa":"human";
@@ -50,10 +50,10 @@ function capture(state){
     if(!runId)runId=makeId();
     if(current&&["success","failure","abandonment"].includes(current.outcome))return;
     const d=state.drago,outcome=state.estado==="VITORIA"?"success":state.estado==="DERROTA"?"failure":"incomplete";
-    if(current&&state.tick===lastTick&&d.waves.length===lastWave&&outcome===current.outcome&&d.actions.length===current.actions.length&&d.choices.length===current.choices.length)return;
+    if(current&&state.tick===lastTick&&d.waves.length===lastWave&&outcome===current.outcome&&d.actions.length===current.actions.length&&d.choices.length===current.choices.length&&(d.casts?.length||0)===(current.casts?.length||0))return;
     const previousWave=lastWave;
     current=sanitizeRecord({id:runId,source,revision:++revision,version:CURRENT_RELEASE.version,protocol:CURRENT_RELEASE.protocol,
-      outcome,tick:state.tick,seed:state.seed,trace:d.trace,waves:d.waves,offers:d.offers,choices:d.choices,actions:d.actions.slice(0,2000),truncated:d.truncated},RELEASES);
+      outcome,tick:state.tick,seed:state.seed,trace:d.trace,waves:d.waves,offers:d.offers,choices:d.choices,actions:d.actions.slice(0,2000),casts:(d.casts||[]).slice(0,2000),truncated:d.truncated},RELEASES);
     lastTick=current.tick;lastWave=d.waves.length;
     putLocal({record:current,pending:true});
     if(revision===1||outcome!=="incomplete"||lastWave!==previousWave||state.estado==="PREP"||lastTick-lastQueued>=60){lastQueued=lastTick;void sync()}
@@ -134,11 +134,11 @@ function render(data){
         value.style.cssText="padding:6px;border-bottom:1px solid var(--border);min-width:100px";
       }
     }
-    element("p","Compare apenas protocolos e populações comparáveis.",wrap);
+    element("p","Compare apenas colunas do mesmo protocolo e da mesma suíte. A transição FrostGuard → Gakko mudou regras e elenco; não é um teste isolado.",wrap);
   }
   for(const v of [...data.versions].reverse()){
     const panel=element("section",undefined,root);panel.className="hero-card";
-    const h=element("h3",v.release.version+" · "+v.release.date,panel);h.style.color="var(--gold)";
+    const h=element("h3",v.release.version+" · "+v.release.date+" · "+v.release.protocol,panel);h.style.color="var(--gold)";
     element("p",v.release.note,panel);
     element("p",v.total+" runs observadas · "+v.regular+" encerramentos regulares · "+v.counts.success+" vitórias · "+v.counts.failure+" derrotas",panel);
     if(v.byAgent){

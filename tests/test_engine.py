@@ -1,5 +1,5 @@
 import pathlib, json, unittest
-source = pathlib.Path("index.html").read_text().split('<script type="text/python" id="game-engine">')[1].split("</script>")[0]
+source = pathlib.Path("legacy/frost-engine.py").read_text()
 ns={}
 exec(source,ns)
 GameEngine=ns["GameEngine"]

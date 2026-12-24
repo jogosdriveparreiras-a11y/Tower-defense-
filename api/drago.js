@@ -4,8 +4,8 @@ import { sanitizeRecord } from "../lib/drago-record.js";
 import { summarizeVersions } from "../lib/drago-metrics.js";
 import { RELEASES } from "../lib/drago-version.js";
 
-const HUMAN_PREFIX="drago/v1/", QA_PREFIX="drago/qa/v1/", LAB_PREFIX="drago/lab/frost-bench-v1/";
-const ALLOWED=new Set(["https://jogosdriveparreiras-a11y.github.io","https://frostguard-td.vercel.app"]);
+const HUMAN_PREFIX="drago/v1/", QA_PREFIX="drago/qa/v1/", LAB_PREFIX="drago/lab/";
+const ALLOWED=new Set(["https://jogosdriveparreiras-a11y.github.io","https://frostguard-td.vercel.app","https://gakko-chikara-td.vercel.app"]);
 const MAX_RUNS=2000;
 const MAX_BODY=600000;
 const PATH_RE=/^([a-f0-9-]{36})\/([0-9]{7})\.json$/;
@@ -47,9 +47,10 @@ async function readJSON(path){
 }
 async function labSummaries(){
   const values=await Promise.all(RELEASES.map(async release=>{
-    const r=await readJSON(LAB_PREFIX+release.version+"/summary.json");
+    const suite=release.suite||"frost-bench-v1";
+    const r=await readJSON(LAB_PREFIX+suite+"/"+release.version+"/summary.json");
     if(!r)return null;
-    if(r.engineHash!==release.engineHash||r.source!=="synthetic"||r.suite!=="frost-bench-v1")throw Error("Arquivo de simulação incompatível");
+    if(r.engineHash!==release.engineHash||r.source!=="synthetic"||r.suite!==suite)throw Error("Arquivo de simulação incompatível");
     return r;
   }));
   return values.filter(Boolean);
@@ -83,11 +84,12 @@ export default async function handler(req,res){
     // The benchmark records are non-personal; raw download is allowed only for known versions.
     const archive=req.query?.archive;
     if(typeof archive==="string"){
-      if(!RELEASES.some(r=>r.version===archive))return res.status(404).json({error:"Versão desconhecida"});
-      const f=await get(LAB_PREFIX+archive+"/runs.jsonl.gz",{access:"private",useCache:false});
+      const release=RELEASES.find(r=>r.version===archive);
+      if(!release)return res.status(404).json({error:"Versão desconhecida"});
+      const f=await get(LAB_PREFIX+(release.suite||"frost-bench-v1")+"/"+archive+"/runs.jsonl.gz",{access:"private",useCache:false});
       if(!f||f.statusCode!==200||!f.stream)return res.status(404).json({error:"Arquivo ainda indisponível"});
       res.setHeader("Content-Type","application/gzip");
-      res.setHeader("Content-Disposition",'attachment; filename="frostguard-'+archive+'-simulacoes.jsonl.gz"');
+      res.setHeader("Content-Disposition",'attachment; filename="gakko-chikara-'+archive+'-simulacoes.jsonl.gz"');
       return Readable.fromWeb(f.stream).pipe(res);
     }
     const [human,qa,lab]=await Promise.all([latestByRun(HUMAN_PREFIX),latestByRun(QA_PREFIX),labSummaries()]);

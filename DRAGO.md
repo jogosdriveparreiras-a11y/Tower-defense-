@@ -26,3 +26,8 @@ O build executa o próprio GameEngine Python com oito agentes: formação parcia
 A Vercel Blob privada conserva resumo e trajetórias completas gzip por versão em drago/lab/frost-bench-v1/, com hashes do motor, da suíte e dos registros. O histórico não é sobrescrito se já foi validado. O build falha se uma release anterior de motor diferente não estiver arquivada. O GitHub Actions gera backup do mesmo protocolo na atualização de main. Cada relatório tem resultados por política, matriz emparelhada de sementes e dimensões; é possível baixar o bruto pelo painel. Não inferir representatividade humana de simulações.
 
 A fila local preserva checkpoints até confirmação de revisão e fonte; falhas em um registro não impedem envio dos demais. O painel exibe pendências e mensagens de erro. Não há controle de envio dentro da partida. O registro automático é descrito no próprio painel Balanceamento.
+
+
+## Gakko Chikara TD (2.0.0)
+
+O motor foi substituído, com implantação escalonada (30 ticks, um tick por segundo), reposição após morte, oito personagens e manobras manuais. O protocolo drago-gakko-2 preserva as equações experimentais anteriores e registra também os usos de manobra (tick, personagem, manobra e alvo); não se deve tratar as duas versões como um experimento que alterou só um parâmetro. A suíte gakko-bench-v2 executa 800 partidas (oito políticas e 100 sementes fixas) do novo motor, com pausa lógica resolvida pela política ao escolher cartas. Os resultados das duas suítes permanecem separados, incluindo o histórico bruto de FrostGuard. A diferença de dificuldade não isola o efeito de qualquer mecânica. Consulte GAME-DESIGN.md para as regras e os atributos propostos.

@@ -1,0 +1,10 @@
+{
+  "framework": null,
+  "buildCommand": "node tests/version-guard.js && mkdir -p public/lib && cp index.html frost.html mapa1.jpg drago-client.js public/ && cp lib/drago-version.js lib/drago-metrics.js lib/drago-record.js public/lib/",
+  "outputDirectory": "public",
+  "functions": {
+    "api/drago.js": {
+      "maxDuration": 60
+    }
+  }
+}

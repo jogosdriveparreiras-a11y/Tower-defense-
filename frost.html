@@ -78,7 +78,7 @@
 
     nav.tabs {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(5, 1fr);
       gap: 6px;
       margin-bottom: 10px;
     }
@@ -401,7 +401,18 @@
     <button data-tab="tab-herois">Heróis &amp; Skills</button>
     <button data-tab="tab-log">Log</button>
     <button data-tab="tab-config">Config</button>
+    <button data-tab="tab-drago">Balanceamento</button>
   </nav>
+  <p class="notice" style="margin:0 0 10px;font-size:11px">Telemetria anônima de partidas para balanceamento DRAGO. Sem conta, nome ou identificação pessoal. <label><input type="checkbox" id="drago-optout"> Não enviar meus dados de jogo</label> (registros já enviados permanecem anônimos).</p>
+  <section id="tab-drago" class="tab-panel">
+    <div class="card">
+      <div class="slot-panel-title"><span>DRAGO — Balanceamento por versão</span><button class="btn small" id="drago-refresh">Atualizar</button></div>
+      <div class="notice" id="drago-status">Carregando telemetria...</div>
+      <div id="drago-dashboard"></div>
+      <button class="btn small" id="drago-export" style="margin-top:8px">Exportar resumo JSON</button>
+    </div>
+    <div class="card notice">Unidade: run, tempo em ticks de combate. As dimensões não formam uma nota única. N/A indica inaplicabilidade ou falta de suporte; os dados são observacionais, não evidência causal. O protocolo e os parâmetros são versionados no Git.</div>
+  </section>
 
   <!-- ABA MAPA -->
   <section id="tab-mapa" class="tab-panel active">
@@ -535,6 +546,7 @@
     <h2 id="end-title">Fim da Run</h2>
     <div id="end-summary" style="font-size:13px; color:var(--text); line-height:1.6; margin:12px 0;"></div>
     <button class="btn gold" id="btn-end-restart" style="width:100%;">Nova Run</button>
+    <button class="btn" id="btn-end-balance" style="width:100%;margin-top:8px">Balanceamento</button>
   </div>
 </div>
 
@@ -1041,6 +1053,14 @@ class GameEngine:
         self.wave_spawns = []
         self.enemies = []
         self.log = []
+        # DRAGO: instrumentação não altera RNG nem regras do jogo.
+        self.drago_trace = []
+        self.drago_committed = set()
+        self.drago_waves = []
+        self.drago_choices = []
+        self.drago_offers = []
+        self.drago_actions = []
+        self.drago_truncated = False
         self.heroes = {hid: make_hero_state(hid) for hid in HERO_DEFS}
         self.slots = {s["id"]: {"id": s["id"], "x": s["x"], "y": s["y"], "hero_id": None} for s in MAP1_DATA["slots"]}
 
@@ -1089,6 +1109,9 @@ class GameEngine:
             prev_h = self.heroes[slot["hero_id"]]
             prev_h["slot_id"] = None
         slot["hero_id"] = hero_id
+        if self.drago_trace:
+            self.drago_committed.add(hero_id)
+            self.drago_actions.append([self.tick, "place", slot_id, hero_id])
         h["slot_id"] = slot_id
         h["ultimo_slot"] = slot_id
         if h["hp"] <= 0:
@@ -1103,6 +1126,8 @@ class GameEngine:
         hid = self.slots[slot_id]["hero_id"]
         if hid:
             self.heroes[hid]["slot_id"] = None
+            if self.drago_trace:
+                self.drago_actions.append([self.tick, "remove", slot_id, hid])
             self.slots[slot_id]["hero_id"] = None
             self._push_log("onda", f"{self.heroes[hid]['nome']} removido de {slot_id}.")
         return {"ok": True}
@@ -1138,6 +1163,14 @@ class GameEngine:
             for (t, r, dt) in raw_wave
         ]
         self.estado = "EM_ONDA"
+        self.drago_committed.update(h["id"] for h in self.heroes.values() if h["slot_id"] is not None)
+        self.drago_waves.append({
+            "wave": self.onda_idx + 1, "tick": self.tick,
+            "formation": [{"slot": s["id"], "hero": s["hero_id"]} for s in self.slots.values()],
+            "policies": {h["id"]: [[m["id"], m["nivel"], m["regra_alvo"]] for m in h["manobras"]] for h in self.heroes.values() if h["slot_id"] is not None},
+        })
+        if not self.drago_trace:
+            self._drago_sample()
         self._push_log("onda", f"=== INÍCIO DA ONDA {self.onda_idx + 1}/{len(WAVES)} ({len(raw_wave)} inimigos) ===")
         return {"ok": True}
 
@@ -1390,6 +1423,7 @@ class GameEngine:
             return False
         n = min(3, len(candidatos))
         self.draft_opcoes = self.rng.sample(candidatos, n)
+        self.drago_offers.append({"tick": self.tick, "cards": [[c["kind"], c["hero_id"], c["man_id"]] for c in self.draft_opcoes]})
         self.estado_pos_draft = self.estado
         self.estado = "DRAFT"
         self._push_log("nivel", f"★ GRUPO EVOLUIU (Nv.{self.grupo_nivel + 1})! Escolha 1 entre {n} cards (apenas heróis vivos).")
@@ -1399,6 +1433,7 @@ class GameEngine:
         if self.estado != "DRAFT" or not (0 <= idx < len(self.draft_opcoes)):
             return {"ok": False, "msg": "Card inválido."}
         c = self.draft_opcoes[idx]
+        self.drago_choices.append({"tick": self.tick, "index": idx, "card": [c["kind"], c["hero_id"], c["man_id"]]})
         h = self.heroes[c["hero_id"]]
         if c["kind"] == "nova":
             h["manobras"].append(clone_maneuver(c["man_id"]))
@@ -1430,7 +1465,35 @@ class GameEngine:
                 self.estado = "PREP"
                 self._push_log("onda", f"✓ Onda {self.onda_idx} concluída! Prepare-se para a Onda {self.onda_idx + 1}.")
 
+    def _drago_sample(self):
+        # Um estado por tick; a ameaça é uma carga observável, não P(vitória).
+        if len(self.drago_trace) >= 6000:
+            self.drago_truncated = True
+            return
+        committed = [self.heroes[k] for k in self.drago_committed]
+        hp_max = sum(h["hp_max"] for h in committed)
+        hp = sum(max(0.0, min(h["hp"], h["hp_max"])) for h in committed if h["vivo"] and h["slot_id"] is not None)
+        readiness = hp / hp_max if hp_max else 0.0
+        total = sum(ENEMY_DEFS[t]["custo_fuga"] for wave in WAVES for t, _, _ in wave)
+        if self.estado == "VITORIA":
+            remaining = 0.0
+        else:
+            first_future = self.onda_idx if self.estado == "PREP" else self.onda_idx + 1
+            remaining = sum(ENEMY_DEFS[t]["custo_fuga"] for wave in WAVES[first_future:] for t, _, _ in wave)
+            remaining += sum(ENEMY_DEFS[sp["tipo"]]["custo_fuga"] for sp in self.wave_spawns)
+            remaining += sum(e["custo_fuga"] * max(0.0, min(1.0, e["hp"] / e["hp_max"])) for e in self.enemies if e["hp"] > 0)
+        threat = remaining / total if total else 0.0
+        a = (self.vidas / self.vidas_max) * readiness - threat
+        self.drago_trace.append([self.tick, self.vidas, round(readiness, 6), round(threat, 6), round(a, 6)])
+
     def step_tick(self):
+        before = self.tick
+        result = self._step_tick()
+        if self.tick > before:
+            self._drago_sample()
+        return result
+
+    def _step_tick(self):
         if self.estado != "EM_ONDA":
             return {"ok": False, "events": 0}
         self.tick += 1
@@ -1701,6 +1764,11 @@ class GameEngine:
             "regras_aliado": TARGET_RULES_ALLY,
             "log": self.log[-180:],
             "quiet_pendente": self.quiet_count,
+            "drago": {
+                "trace": self.drago_trace, "waves": self.drago_waves,
+                "offers": self.drago_offers, "choices": self.drago_choices,
+                "actions": self.drago_actions, "truncated": self.drago_truncated,
+            },
         }
 
 ENGINE = GameEngine(42)
@@ -1751,6 +1819,7 @@ def api_set_opts(edit_between, pause_respawn):
 <!-- =========================================================
      CAMADA DE INTERFACE (JS / Canvas / Touch Mobile)
      ========================================================= -->
+<script type="module" src="./drago-client.js"></script>
 <script>
   let pyodide = null;
   let state = null;
@@ -2226,8 +2295,12 @@ def api_set_opts(edit_between, pause_respawn):
 
   // ---- Chamadas JS -> Python (tráfego exclusivamente em JSON) ----
   async function callPy(expr) {
+    if (expr.startsWith("api_reset(")) window.DragoTelemetry?.abandon();
     const res = await pyodide.runPythonAsync(expr);
-    return JSON.parse(res);
+    const decoded = JSON.parse(res);
+    try { window.DragoTelemetry?.capture(decoded.state || decoded); }
+    catch (error) { console.warn("DRAGO: registro local indisponível", error); }
+    return decoded;
   }
 
   window.uiPlaceHero = async (sid, hid) => {
@@ -2327,6 +2400,10 @@ def api_set_opts(edit_between, pause_respawn):
     state = await callPy(`api_reset(${seed})`);
     renderUI();
   });
+  document.getElementById("btn-end-balance").addEventListener("click", () => {
+    document.getElementById("end-modal").classList.remove("open");
+    document.querySelector('nav.tabs button[data-tab="tab-drago"]').click();
+  });
   document.getElementById("btn-end-restart").addEventListener("click", async () => {
     const seed = parseInt(document.getElementById("inp-seed").value, 10) || 42;
     state = await callPy(`api_reset(${seed})`);
@@ -2396,6 +2473,7 @@ def api_set_opts(edit_between, pause_respawn):
       pyodide = await loadPyodide();
       const engineCode = document.getElementById("game-engine").textContent;
       await pyodide.runPythonAsync(engineCode);
+      await window.DragoTelemetry?.ready;
       state = await callPy("api_get_state()");
       document.getElementById("loading-banner").style.display = "none";
       tryLoadBackground("./mapa1.jpg");
@@ -2408,3 +2486,4 @@ def api_set_opts(edit_between, pause_respawn):
 </script>
 </body>
 </html>
+

@@ -1,29 +1,39 @@
 <!DOCTYPE html>
 <html lang="pt-br">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="frostguard-version" content="2.0.0">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="frostguard-version" content="2.1.0">
 <title>Gakko Chikara TD</title>
 <style>
 :root{color-scheme:dark;--bg:#0a121b;--card:#142531;--line:#2e4755;--text:#ebf5f8;--muted:#a4bfca;--gold:#eec786;--border:#2e4755;--teal:#57e1c6}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -10%,#203b44,#0a121b 60%);color:var(--text);font:14px system-ui,sans-serif}button,a{touch-action:manipulation}button{font:inherit;color:inherit;background:#203c49;border:1px solid #426472;border-radius:9px;cursor:pointer;padding:9px}button:hover:not(:disabled){border-color:var(--teal);background:#2c4c57}button:disabled{opacity:.45;cursor:not-allowed}button:focus-visible{outline:2px solid var(--teal);outline-offset:2px}a{color:var(--teal)}p{line-height:1.5}header{position:sticky;top:0;z-index:10;background:#101e29f5;backdrop-filter:blur(10px);padding:12px max(12px,calc((100vw - 1200px)/2));border-bottom:1px solid var(--line);display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap}h1{font-size:21px;margin:0;font-weight:800;letter-spacing:.03em}small{color:var(--muted)}.hud{display:flex;gap:6px;align-items:stretch}.stat{padding:6px 11px;border-radius:8px;background:#213542;min-width:70px;text-align:center}.stat b{display:block;font-size:17px;line-height:1.05}.stat small{font-size:10px}.stat.life b{color:#ffb4aa}.stat.deploy b{color:var(--teal)}main{max-width:1200px;margin:auto;padding:12px}.tabs{display:flex;gap:6px;margin-bottom:12px}.tabs button{flex:1}.tabs button.active{background:var(--teal);color:#092620;font-weight:bold;border-color:var(--teal)}.tab-panel{display:none}.tab-panel.active{display:block}.card,.hero-card{background:#132631;border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}.notice{font-size:13px;color:var(--muted);line-height:1.45}.layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px}.battle{min-width:0}.map{position:relative;width:100%;aspect-ratio:4/3;overflow:hidden;border:1px solid #41616e;border-radius:12px;background:#213a38 url("./mapa1.jpg") center/100% 100% no-repeat;isolation:isolate;user-select:none;touch-action:manipulation}.map:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0c22264d,#001c2133);pointer-events:none}.map canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.map [data-slot],.map [data-enemy]{position:absolute;transform:translate(-50%,-50%);padding:0;min-width:0}.slot{width:44px;height:44px;border-radius:50%;border:2px dashed #b4f3d4;background:#081e26b0;color:#e6ffea;font-size:11px;display:grid;place-items:center;z-index:3}.slot.free.deployselect{box-shadow:0 0 12px #48eec5;border-color:#48eec5}.slot.unit{width:48px;height:48px;border:2px solid var(--hero-color);background:#172b36;border-radius:13px}.slot.unit.selected{outline:3px solid #fff;outline-offset:2px}.sprite{width:100%;height:100%;border-radius:10px;display:block;overflow:hidden;background-size:400% 200%;background-repeat:no-repeat}.slot .hero-hp{position:absolute;left:0;right:0;bottom:-9px;height:5px;border-radius:3px;background:#18262c;overflow:hidden;border:1px solid #d2e6dc}.hero-hp span{display:block;height:100%;background:#5dea83}.slot .ready-dot{position:absolute;right:-4px;top:-5px;width:12px;height:12px;border-radius:50%;background:#5aff83;border:2px solid #d6ffda;box-shadow:0 0 10px 4px #39ff79a3}.slot .unit-tag{position:absolute;top:calc(100% + 7px);background:#091924e8;border-radius:4px;padding:1px 4px;font-size:9px;color:white;white-space:nowrap}.jump .sprite{animation:hop .65s ease both}@keyframes hop{0%,100%{transform:translateY(0)}42%{transform:translateY(-16px) scale(1.12)}}.enemy{width:20px;height:20px;border:1px solid #f0b6b0;border-radius:50%;background:#a44246;color:#fff;font-weight:bold;font-size:9px;z-index:2;box-shadow:0 1px 5px #0009}.enemy.ranged{background:#8d6fc6}.enemy.boss{width:30px;height:30px;background:#9b2747}.enemy.stunned{opacity:.7;box-shadow:0 0 12px #fff}.targeting .enemy,.targeting .unit{cursor:crosshair}.targeting .valid{outline:2px solid #ffd365;outline-offset:2px;z-index:4}.map.targeting{cursor:crosshair}.enemy .ehp{position:absolute;left:-2px;right:-2px;top:-6px;height:4px;background:#242c30;border-radius:3px;overflow:hidden}.ehp span{height:100%;display:block;background:#ff8a80}.instruction{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:42px;padding:8px 10px;background:#101d27;border-radius:9px;margin:9px 0}.instruction strong{color:var(--teal)}.roster{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}.roster button{padding:5px;min-width:0;background:#172b38;position:relative;border-color:#426472;text-align:center}.roster button.selected{border-color:var(--teal);box-shadow:0 0 0 1px var(--teal)}.roster .portrait{width:100%;aspect-ratio:1;border-radius:7px;display:grid;place-items:center;background-size:400% 200%;background-repeat:no-repeat;color:white;font-weight:800}.roster b{display:block;font-size:11px;margin-top:4px}.roster small{display:block;font-size:10px;white-space:nowrap}.portrait,.sprite{background-color:#29424d}.portrait-art{background-image:url("./assets/portraits.webp")}.sprite.portrait-art.loaded{background-image:url("./assets/sprites.webp");background-color:transparent!important;border-radius:0}.slot.unit{background:#10252c73;border-radius:50%}.portrait-art:not(.loaded){background-image:none}.portrait img{width:100%}.selected-card{display:grid;grid-template-columns:100px minmax(0,1fr);gap:10px;align-items:start}.selected-card .portrait{width:100%;aspect-ratio:1;border-radius:12px;background-size:400% 200%;background-repeat:no-repeat}.portrait-btn{padding:0;border:2px solid #53737e;border-radius:13px;background:transparent;overflow:hidden}.hero-heading{font-size:21px;margin:2px 0 4px}.role{color:var(--muted);font-size:12px;line-height:1.4}.bars{margin-top:9px}.bar{height:7px;border-radius:9px;background:#253c43;overflow:hidden;margin:3px 0 8px}.bar span{display:block;height:100%;background:#65dd91;border-radius:9px}.bar.xp span{background:#f3c26c}.skills{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}.skill{min-width:0;padding:6px 3px;position:relative;border-radius:9px;display:grid;justify-items:center;background:#192e3d}.skill .icon{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#66dfb4 var(--pct),#233738 0);border:1px solid #597780;position:relative;font-size:23px;color:white;text-shadow:0 2px 3px #14212c}.skill .icon:before{content:"";position:absolute;inset:5px;background:#243843;border-radius:50%;z-index:0}.skill .symbol{z-index:1}.skill small{font-size:10px;text-align:center;line-height:1.2}.skill.cool .icon,.skill.locked .icon{filter:brightness(.55)}.skill.ready{border-color:#4ee792}.skill .count{font-size:10px;min-height:13px;color:var(--teal)}.skill.active{outline:2px solid #ffd365}.quip{margin:12px 0 0;padding:8px;background:#203642;border-radius:8px;min-height:35px;font-size:12px;color:#dce9ec}.log{font-size:11px;color:#a8c2c9;max-height:170px;overflow:auto}.log div{padding:4px;border-bottom:1px solid #293e47}.modal{display:none;position:fixed;inset:0;z-index:50;justify-content:center;align-items:center;background:#050e17c9;padding:14px;backdrop-filter:blur(4px)}.modal.open{display:flex}.modal-content{width:min(100%,620px);max-height:90dvh;overflow:auto;background:#132732;border:1px solid #557785;border-radius:17px;padding:18px;box-shadow:0 20px 70px #000a}.modal-content h2{margin:4px 0 8px}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.draft-card{padding:12px;background:linear-gradient(#294649,#192d3b);border:1px solid #c7b66d;text-align:left;min-height:150px}.draft-card b{display:block;color:#ffe4a2;margin-bottom:7px}.draft-card p{font-size:12px;color:#c2d5dc}.sheet-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}.sheet-stats div{text-align:center;background:#213b45;padding:9px;border-radius:9px}.sheet-stats b{display:block;font-size:18px}.sheet-skill{padding:10px;border-bottom:1px solid var(--line);line-height:1.45}.slot-panel-title{display:flex;justify-content:space-between;align-items:center;gap:9px;font-weight:700}.small{padding:5px 9px;font-size:12px}.hero-card h3{margin-top:0}.hero-card p{font-size:13px}table th,table td{text-align:left}table th{padding:4px}#loading{padding:14px;position:fixed;inset:auto 20px 20px;z-index:100;background:#14363f;border:1px solid #5adbc4;border-radius:12px;text-align:center}.unavailable{color:#e4c3a5}.config-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}input{padding:8px;background:#253845;border:1px solid #577581;color:white;border-radius:8px;width:110px}
 @media(max-width:760px){main{padding:8px}.layout{grid-template-columns:1fr;gap:4px}header{padding:9px 8px;gap:5px}h1{font-size:18px}.hud{gap:4px}.stat{padding:5px 7px;min-width:54px}.stat b{font-size:15px}.stat small{font-size:9px}.roster{grid-template-columns:repeat(4,1fr)}.roster .portrait{aspect-ratio:1}.layout{display:flex;flex-direction:column}.battle,aside{display:contents}.map{order:1}.instruction{order:2}#hero-panel{order:3}.battle>.card{order:4}aside>.card:last-child{order:5}.slot.unit{width:38px;height:38px}.slot{width:32px;height:32px}.enemy{width:16px;height:16px}.enemy.boss{width:25px;height:25px}.cards{grid-template-columns:1fr}.draft-card{min-height:90px}.selected-card{grid-template-columns:75px 1fr}.skills{margin-top:8px}.sheet-stats{grid-template-columns:repeat(2,1fr)}}
+
+/* Exact image anchor and lower-right combat dock */
+#hero-panel{display:none;position:fixed;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));z-index:25;width:min(560px,calc(100vw - 20px));padding:9px;background:#10252af5;border:1px solid #57a99c;box-shadow:0 8px 40px #000b;border-radius:13px;margin:0}
+#hero-panel.visible{display:block} .dock-main{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:9px;align-items:end}.dock-actions{min-width:0}.dock-header{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.dock-header b{font-size:17px}.dock-close{margin-left:auto;padding:1px 8px;font-size:17px}.dock-portrait{height:auto;width:104px;align-self:start;position:relative}.dock-portrait .portrait{display:block;width:100%;aspect-ratio:1;background-size:400% 200%;background-repeat:no-repeat}.dock-portrait>span:last-child{display:block;font-weight:700;padding:3px;background:#203d49}.dock-stats{margin-top:6px}.dock-stats .bar{margin:2px 0 3px}.dock-passive{font-size:11px;color:#adc7c9;margin-top:5px}.dock-main .skills{display:flex;gap:5px;overflow-x:auto;margin-top:4px}.dock-main .skill{flex:0 0 65px;padding:3px;min-height:75px;border:1px solid #355364}.dock-main .skill .icon{width:35px;height:35px;font-size:19px}.dock-main .skill small{font-size:9px}.dock-main .skill .count{font-size:9px}.dock-main .skill.automatic{opacity:1;border-color:#bc9d64;cursor:default}.dock-main .skill.automatic .icon{filter:none}.dock-main .skill.ready{border-color:#50e49a}.dock-main .skill.locked{opacity:.45}.quip{min-height:0;margin:6px 0 0;padding:4px 7px;font-size:11px}
+.type-pill{display:inline-block;font-size:10px;font-weight:700;border-radius:4px;padding:2px 5px;white-space:nowrap;background:#273748;color:#dfeaf0}.type-pill.physical{color:#ffca93;background:#483620}.type-pill.energy{color:#7de5ff;background:#203e59}.type-pill.mystic{color:#e6b6ff;background:#4b315b}.roster .type-pill{margin-top:2px}
+.slot.free{background:#10282a9e;border:1px dashed #c2f4e3}.slot.added-pad{box-shadow:0 0 0 4px #6f879690,inset 0 0 0 2px #b9f2d3b0;background:#254047a0}.slot.unit{border:0;background:transparent!important;border-radius:50%;width:62px;height:62px;transform:translate(-50%,-70%);overflow:visible}.slot.unit .sprite{position:relative;display:block;transform-origin:center bottom}.slot.unit.selected{outline:1px dashed #e6fff099;outline-offset:-4px}.slot.unit .hero-hp{bottom:3px;left:5px;right:5px}.slot.unit .ready-dot{top:0;right:2px}.slot.unit .unit-tag{top:calc(100% - 2px);left:50%;transform:translateX(-50%)}.slot.immune{box-shadow:0 0 18px #ceb6ff;filter:drop-shadow(0 0 5px #c8aaff)}
+.enemy,.enemy.ranged,.enemy.boss{width:43px;height:43px;background:transparent!important;border:0;box-shadow:none;border-radius:0;overflow:visible}.enemy.boss{width:59px;height:59px}.enemy-art{display:block;width:100%;height:100%;background-image:url("./assets/zangoes.webp");background-size:400% 200%;background-repeat:no-repeat;filter:drop-shadow(0 1px 2px #000b)}.enemy .ehp{top:0;left:5px;right:5px;height:4px}.enemy-type{position:absolute;width:7px;height:7px;right:2px;bottom:4px;border-radius:50%;background:#f9b66e;border:1px solid #fff}.enemy.energy .enemy-type{background:#61ccff}.enemy.mystic .enemy-type{background:#e1a5ff}
+#effects{position:absolute;inset:0;pointer-events:none;z-index:7;overflow:hidden}.combat-pop{position:absolute;transform:translate(-50%,-50%);font-size:17px;color:#ffeddf;line-height:1;font-weight:900;white-space:nowrap;text-shadow:0 1px 2px #000,1px 0 #000,-1px 0 #000;animation:damageup .82s ease-out forwards}.combat-pop.effective{color:#ffe36b}.combat-pop.resisted{color:#c3dbff}.combat-pop.critical{font-size:21px}.combat-pop.status-pop{color:#a4ffd7;font-size:12px}.impact-fx{position:absolute;width:38px;height:38px;transform:translate(-50%,-50%);border:3px solid #ffdead;border-radius:50%;box-shadow:0 0 12px #ffecbc;animation:impactfx .45s ease-out forwards}.impact-fx.slash{border:solid 5px transparent;border-top-color:#fff7d4;border-left-color:#f8bd66;transform:translate(-50%,-50%) rotate(-35deg);box-shadow:none;animation:slashfx .45s ease-out forwards}.impact-fx.energy{border-color:#6df8ff;box-shadow:0 0 12px #4ccfff}.impact-fx.mystic{border-color:#e1a1ff;box-shadow:0 0 12px #d877ff}.attack-hop{animation:attackhop .42s ease-out!important}
+@keyframes attackhop{0%,100%{transform:translateY(0)}35%{transform:translateY(-12px) scale(1.12)}}@keyframes damageup{0%{opacity:1;transform:translate(-50%,-100%) scale(1.15)}100%{opacity:0;transform:translate(-50%,-260%) scale(.9)}}@keyframes impactfx{0%{opacity:1;transform:translate(-50%,-50%) scale(.4)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.45)}}@keyframes slashfx{0%{opacity:1;transform:translate(-50%,-50%) rotate(-90deg) scale(.7)}100%{opacity:0;transform:translate(-50%,-50%) rotate(125deg) scale(1.45)}}
+@media(max-width:760px){#hero-panel{width:calc(100vw - 16px);right:8px;bottom:max(7px,env(safe-area-inset-bottom));padding:6px}.dock-main{grid-template-columns:minmax(0,1fr) 79px;gap:5px}.dock-portrait{width:79px}.dock-main .skill{flex-basis:58px;min-height:66px}.dock-main .skill .icon{width:30px;height:30px;font-size:16px}.dock-main .skill small,.dock-main .skill .count{font-size:9px}.dock-header b{font-size:14px}.dock-passive{font-size:10px}.slot.unit{width:50px;height:50px}.enemy,.enemy.ranged{width:35px;height:35px}.enemy.boss{width:46px;height:46px}.combat-pop{font-size:13px}.combat-pop.critical{font-size:16px}.combat-pop.status-pop{font-size:10px}.impact-fx{width:29px;height:29px}#hero-panel.visible~*{padding-bottom:0}.layout:has(#hero-panel.visible){padding-bottom:174px}}
 </style>
 <script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
 </head>
 <body>
-<header><div><h1>GAKKO CHIKARA <span style="color:var(--teal)">TD</span></h1><small>Defesa tática · 2.0.0</small></div><div class="hud"><div class="stat life"><b id="life">20</b><small>VIDAS</small></div><div class="stat"><b id="wave">1/5</b><small>ONDA</small></div><div class="stat"><b id="clock">00:00</b><small>TEMPO</small></div><div class="stat deploy"><b id="deploy-time">Livre</b><small>IMPLANTAÇÃO</small></div></div></header>
+<header><div><h1>GAKKO CHIKARA <span style="color:var(--teal)">TD</span></h1><small>Defesa tática · 2.1.0</small></div><div class="hud"><div class="stat life"><b id="life">20</b><small>VIDAS</small></div><div class="stat"><b id="wave">1/5</b><small>ONDA</small></div><div class="stat"><b id="clock">00:00</b><small>TEMPO</small></div><div class="stat deploy"><b id="deploy-time">Livre</b><small>IMPLANTAÇÃO</small></div></div></header>
 <main>
 <nav class="tabs"><button data-tab="tab-mapa" class="active">Combate</button><button data-tab="tab-herois">Elenco</button><button data-tab="tab-drago">Balanceamento</button><button data-tab="tab-config">Config</button></nav>
 <section id="tab-mapa" class="tab-panel active">
 <div class="layout"><div class="battle">
-<div id="map" class="map" aria-label="Mapa de batalha"><canvas id="routes" width="1000" height="750"></canvas><div id="units"></div><div id="enemies"></div></div>
+<div id="map" class="map" aria-label="Mapa de batalha"><canvas id="routes" width="1000" height="750"></canvas><div id="units"></div><div id="enemies"></div><div id="effects" aria-hidden="true"></div></div>
 <div class="instruction"><div id="instruction"><strong>Escolha um herói.</strong> Depois toque em um slot livre para iniciar.</div><button class="small" id="cancel-target" hidden>Cancelar</button></div>
 <div class="card"><div class="slot-panel-title"><span>Implantar personagem</span><small id="roster-status">Escolha inicial</small></div><div id="roster" class="roster" style="margin-top:8px"></div></div>
-</div><aside><div class="card" id="hero-panel"><div class="notice">Toque no sprite de um herói para ver suas manobras. Toque na foto para pausar e abrir a ficha.</div></div><div class="card"><div class="slot-panel-title"><span>Eventos</span><small id="kills"></small></div><div id="log" class="log"></div></div></aside></div>
+</div><aside><div class="card" id="hero-panel"></div><div class="card"><div class="slot-panel-title"><span>Eventos</span><small id="kills"></small></div><div id="log" class="log"></div></div></aside></div>
 </section>
 <section id="tab-herois" class="tab-panel"><div class="card"><h2 style="margin:0 0 8px">Elenco</h2><div id="all-roster" class="roster"></div><p class="notice">As Posturas são formas individuais de obter EXP. Ao subir de nível, cada personagem escolhe uma carta: nova manobra, aprimoramento ou atributo.</p><div id="roster-details"></div></div></section>
 <section id="tab-drago" class="tab-panel"><div class="card"><div class="slot-panel-title"><span>DRAGO — Balanceamento por versão</span><button class="small" id="drago-refresh">Atualizar</button></div><div class="notice" id="drago-status">Carregando...</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0"><button class="small" id="drago-human">Partidas reais</button><button class="small" id="drago-lab">Simulações</button><button class="small" id="drago-local">Neste navegador</button></div><div id="drago-dashboard"></div><button class="small" id="drago-export">Exportar resumo JSON</button></div><div class="card notice">Registro automático de ações e estados da partida, sem identificação pessoal. As simulações são mantidas separadas das partidas humanas. Os protocolos FrostGuard e Gakko são distintos; diferenças entre eles são descritivas, não efeito causal de uma única alteração.</div></section>
-<section id="tab-config" class="tab-panel"><div class="card"><h2>Configuração</h2><div class="config-row"><label for="seed">Seed</label><input id="seed" type="number" value="42" step="1"><button id="reset">Nova partida</button><button id="audio-toggle">Vozes: ON</button></div><p class="notice">Cada passo corresponde a um segundo de combate. Posicionar um herói inicia o relógio automaticamente. A partida não pausa ao mudar de aba ou selecionar manobra, apenas nas cartas e na ficha.</p><p class="notice">Os retratos são provisórios; atributos e manobras são adaptações de design baseadas nas fichas do RPG.</p></div></section>
+<section id="tab-config" class="tab-panel"><div class="card"><h2>Configuração</h2><div class="config-row"><label for="seed">Seed</label><input id="seed" type="number" value="42" step="1"><button id="reset">Nova partida</button><button id="audio-toggle">Vozes: ON</button><button id="sfx-toggle">Efeitos: ON</button></div><p class="notice">Cada passo corresponde a um segundo de combate. Posicionar um herói inicia o relógio automaticamente. A partida não pausa ao mudar de aba ou selecionar manobra, apenas nas cartas e na ficha.</p><p class="notice">Os retratos são provisórios; atributos e manobras são adaptações de design baseadas nas fichas do RPG.</p></div></section>
 </main>
 <div class="modal" id="draft-modal" role="dialog" aria-modal="true"><div class="modal-content"><small>EVOLUÇÃO · COMBATE PAUSADO</small><h2 id="draft-title">Escolha uma carta</h2><div id="draft-cards" class="cards"></div></div></div>
 <div class="modal" id="sheet-modal" role="dialog" aria-modal="true"><div class="modal-content"><div class="slot-panel-title"><small>FICHA · COMBATE PAUSADO</small><button id="close-sheet">Fechar / Retomar</button></div><div id="sheet"></div></div></div>
@@ -37,7 +47,20 @@ from copy import deepcopy
 DEPLOY_DELAY = 30
 MAX_BLOCK = 4
 MAX_WAVES = 5
-SLOTS = [(19.5,32.3),(34.5,34.5),(36,49.9),(62.5,26.6),(85.5,38.3),(82.5,25.1),(48,39),(62,62)]
+SLOTS = [(18,35.5),(34.5,37.375),(39.625,49.625),(62.375,28.625),(87.875,40.25),(84.875,27.5),(45.5,43),(55.5,64)]
+START_LEVEL=5
+MAX_LEVEL=9
+PHYSICAL="Físico"; ENERGY="Energia"; MYSTIC="Místico"
+BEATS={PHYSICAL:MYSTIC,MYSTIC:ENERGY,ENERGY:PHYSICAL}
+def effectiveness(move_type,target_type):
+    return 1.5 if BEATS[move_type]==target_type else .5 if BEATS[target_type]==move_type else 1.0
+def cooldown(base,speed):
+    return max(1,math.ceil(base*100/max(1,speed)))
+def damage_value(attacker,defender,move,rank=1,roll=100,critical=False,spread=False,buff=0,modifier=1):
+    typ=move["type"];atk=attacker["impact"] if typ==PHYSICAL else attacker["power"];defense=defender["armor"] if typ==PHYSICAL else defender["ward"]
+    power=round(move["power"]*(1+.24*(rank-1)));base=((2*attacker["level"]//5+2)*power*(atk+buff)//max(1,defense))//50+2
+    stab=1.25 if typ==attacker["type"] else 1
+    return max(1,math.floor(base*(.75 if spread else 1)*(1.5 if critical else 1)*roll/100*stab*effectiveness(typ,defender["type"])*modifier))
 ROUTES = {
  "oeste": [(0,40.5),(9,36.8),(18,38.5),(27.5,38.3),(27.5,30.8),(35.5,27.8),(44,29.3),(49.5,21.8),(62.5,19.5),(73,24.8),(76.5,36),(77,44.6),(88,45),(100,44.6)],
  "norte": [(48,75),(43.5,65.5),(38,58.5),(44,51),(48,48),(53.5,53.3),(62.5,54),(72,51),(77,44.6),(88,45),(100,44.6)]
@@ -83,33 +106,89 @@ SKILLS={
  "yin":skill("Cura Yin-Yang","✚","ally",21,100,"heal","Canaliza Shin para recuperar um aliado.",29),
  "hurricane":skill("Aura Furacão","◉","self",25,58,"dome","Vórtice de ar protege James e repele inimigos próximos.",0,15,5)
 }
-# Proposed TD stats, not literal tabletop values. 2 initial maneuvers, 1 unlock.
-HEROES={
- "krystal":dict(name="Krystal",role="Justiceira tecnológica",hp=190,atk=15,defense=4,range=26,interval=2,posture="Precisão",posture_desc="Ganha EXP ao acertar inimigos com ataques e dispositivos.",skills=["inferner","trap","rescue"],color="#37c9cd"),
- "liz":dict(name="Liz",role="Arqueira ritualista",hp=145,atk=21,defense=2,range=32,interval=3,posture="Ritual",posture_desc="Ganha EXP ao acertar inimigos e usar seus rituais.",skills=["solar","paralysis","hercules"],color="#d6a2ff"),
- "vikki":dict(name="Vikki",role="Shura do fogo · wrestler",hp=325,atk=25,defense=9,range=12,interval=2,posture="Proteção",posture_desc="Ganha EXP por dano recebido e por conter inimigos.",skills=["swing","dome","deathlock"],color="#ff8060"),
- "yuina":dict(name="Yuina",role="Ninja vidente",hp=165,atk=11,defense=3,range=19,interval=2,posture="Presságio",posture_desc="Ganha EXP ao prevenir dano e retardar inimigos; prever uma entrada de inimigo também conta.",skills=["vision","premonition","rewind"],color="#a29cf9"),
- "tenma":dict(name="Tenma",role="Ninja telecinético",hp=210,atk=17,defense=5,range=25,interval=2,posture="Controle",posture_desc="Ganha EXP ao causar dano ou controlar o avanço inimigo.",skills=["telekinesis","forcefield","crush"],color="#87a9ff"),
- "cory":dict(name="Cory",role="Teletransportador · Taekwondo",hp=205,atk=19,defense=5,range=13,interval=1,posture="Mobilidade",posture_desc="Ganha EXP ao acertar chutes e deslocar ou resgatar alvos.",skills=["fuzilar","remote","evacuate"],color="#55d7b0"),
- "matt":dict(name="Matt",role="Caçador de demônios",hp=245,atk=32,defense=6,range=13,interval=2,posture="Disciplina",posture_desc="Ganha EXP por acertos e bônus ao abater um inimigo.",skills=["katana","repulsion","life"],color="#f2d2a2"),
- "james":dict(name="James",role="Shura do ar · Kung Fu",hp=275,atk=23,defense=7,range=17,interval=2,posture="Heroísmo",posture_desc="Ganha EXP ao bloquear inimigos, causar dano e recuperar aliados.",skills=["shear","yin","hurricane"],color="#b5e97f")
+# Every move is a shared definition. Assignment as basic or manual belongs to the character.
+SKILLS.update({
+ "pistol":skill("Disparo de pistola","⊙","enemy",2,65,"damage","Disparo automático da pistola tecnológica.",28),
+ "arrow":skill("Flecha solar","☀","enemy",3,75,"damage","Flecha de energia ritualística do arco solar.",34),
+ "wrestle":skill("Soco de luta livre","✊","enemy",2,65,"damage","Soco corpo a corpo.",12),
+ "shuriken":skill("Arremessar Shuriken","✦","enemy",3,65,"damage","Projétil físico ninja de longo alcance.",30),
+ "push":skill("Impulso telecinético","✧","enemy",2,60,"damage","Impacto de energia telecinética.",25),
+ "kick":skill("Chute Taekwondo","⚡","enemy",2,70,"damage","Chute rápido, golpe físico.",13),
+ "slash":skill("Corte de espada","刀","enemy",2,80,"damage","Corte físico com katana.",13),
+ "palm":skill("Palma do vento","≋","enemy",2,65,"damage","Golpe de kung fu imbuído de vento.",17),
+ "enemy_baton":skill("Bastão do Zangão","✦","enemy",3,50,"damage","Ataque de bastão.",11),
+ "enemy_whip":skill("Chicote elétrico","⚡","enemy",3,65,"damage","Chicote energizado.",11),
+ "enemy_shot":skill("Disparo do Zangão","⊙","enemy",4,65,"damage","Fogo tecnológico.",19),
+ "enemy_blade":skill("Lâmina de elite","刀","enemy",3,90,"damage","Espada tecnológica.",11),
+ "enemy_cannon":skill("Canhão do suit","✴","enemy",3,85,"damage","Disparo de energia.",20),
+ "retaliation":skill("Calor residual","♨","enemy",1,30,"damage","Retaliação de fogo.",11)
+})
+# Types apply to every maneuver, including the shared shuriken.
+TYPES={
+ "pistol":PHYSICAL,"inferner":PHYSICAL,"trap":PHYSICAL,"rescue":PHYSICAL,
+ "arrow":MYSTIC,"solar":MYSTIC,"paralysis":MYSTIC,"hercules":MYSTIC,
+ "wrestle":PHYSICAL,"swing":PHYSICAL,"dome":ENERGY,"deathlock":PHYSICAL,
+ "shuriken":PHYSICAL,"vision":ENERGY,"premonition":ENERGY,"rewind":ENERGY,
+ "push":ENERGY,"telekinesis":ENERGY,"forcefield":ENERGY,"crush":ENERGY,
+ "kick":PHYSICAL,"fuzilar":ENERGY,"remote":ENERGY,"evacuate":ENERGY,
+ "slash":PHYSICAL,"katana":PHYSICAL,"repulsion":MYSTIC,"life":MYSTIC,
+ "palm":ENERGY,"shear":ENERGY,"yin":ENERGY,"hurricane":ENERGY,
+ "enemy_baton":PHYSICAL,"enemy_whip":ENERGY,"enemy_shot":PHYSICAL,"enemy_blade":PHYSICAL,"enemy_cannon":ENERGY,"retaliation":ENERGY
 }
+for key,s in SKILLS.items():
+    s["type"]=TYPES[key]
+    s["effect"]="slash" if key in ("slash","katana","life","repulsion","enemy_blade","shuriken") else "impact" if TYPES[key]==PHYSICAL else "energy" if TYPES[key]==ENERGY else "mystic"
+# Base power is not damage. Utility values are explicit PV/attribute deltas.
+for key,value in {"rescue":18,"hercules":8,"vision":17,"rewind":24,"forcefield":25,"evacuate":20,"yin":24,"dome":65,"hurricane":70}.items(): SKILLS[key]["power"]=value
+SKILLS["dome"]["desc"]="Causa dano energético em área, repele inimigos e concede barreira de 15 PV."
+SKILLS["hurricane"]["desc"]="Causa dano energético em área, repele inimigos e concede barreira de 15 PV."
+SKILLS["hercules"]["desc"]="Aumenta Impacto e Poder do aliado em 8 durante 12 s."
+SKILLS["life"]["desc"]="Corte místico que restaura 35% do dano efetivamente causado."
+SKILLS["vision"]["desc"]="Prevê o ataque e concede uma barreira de 17 PV."
+PASSIVES={
+ "precision":("Mira assistida","Sempre ativa: +15% de dano de manobras físicas."),
+ "solar_focus":("Ressonância solar","Sempre ativa: +10% de dano de manobras místicas."),
+ "flame":("Corpo em chamas","Ao receber um golpe corpo a corpo, retalia com Calor residual (Energia, potência 30), se sobreviver."),
+ "premonition":("Premonição","Evita o golpe fatal, mantém 1 PV; invulnerável por 4 s, sem atacar nem usar manobras. Recarga de 18 s desde o gatilho."),
+ "reactive":("Barreira reativa","Reduz o próximo dano recebido em 40%. Recarga de 14 s."),
+ "teleport":("Teleporte reflexo","Evita completamente um ataque recebido. Recarga de 12 s."),
+ "hunter":("Instinto de caçador","Sempre ativo: +20% de dano contra inimigos com menos de 35% de PV."),
+ "flow":("Fluxo de Shin","A cada 10 s, recupera 6% dos PV máximos do próprio James e do aliado ferido mais próximo em até 22 unidades."),
+ "adaptive":("Blindagem adaptativa","Reduz o primeiro dano recebido em 50%; recarga de 8 s."),
+ "repair":("Suit autorreparável","Recupera 5% dos PV máximos a cada 10 s. Imune a recuo; atordoamento limitado a 3 s com 5 s de imunidade depois.")
+}
+def hero(name,role,typ,hp,impact,armor,power,ward,speed,basic,posture,posture_desc,skills,passive,color):
+    return dict(name=name,role=role,type=typ,hp=hp,impact=impact,armor=armor,power=power,ward=ward,speed=speed,basic_id=basic,range=SKILLS[basic]["range"],interval=cooldown(SKILLS[basic]["cd"],speed),posture=posture,posture_desc=posture_desc,skills=skills,passive=passive,color=color)
+HEROES={
+ "krystal":hero("Krystal","Justiceira tecnológica",PHYSICAL,66,33,25,18,22,110,"pistol","Precisão","EXP por acertos e dispositivos.",["inferner","trap","rescue"],"precision","#37c9cd"),
+ "liz":hero("Liz","Arqueira ritualista",MYSTIC,54,15,18,42,32,90,"arrow","Ritual","EXP por acertos e rituais.",["solar","paralysis","hercules"],"solar_focus","#d6a2ff"),
+ "vikki":hero("Vikki","Shura do fogo · wrestler",ENERGY,94,40,38,35,30,85,"wrestle","Proteção","EXP por dano recebido e inimigos contidos.",["swing","dome","deathlock"],"flame","#ff8060"),
+ "yuina":hero("Yuina","Ninja vidente",ENERGY,58,24,20,29,32,125,"shuriken","Presságio","EXP por previsão de entradas, prevenção e retardamento.",["vision","premonition","rewind"],"premonition","#a29cf9"),
+ "tenma":hero("Tenma","Ninja telecinético",ENERGY,70,26,28,40,35,100,"push","Controle","EXP por dano e controle do avanço.",["shuriken","forcefield","telekinesis","crush"],"reactive","#87a9ff"),
+ "cory":hero("Cory","Teletransportador · Taekwondo",ENERGY,68,34,25,33,26,145,"kick","Mobilidade","EXP por chutes, deslocamentos e resgates.",["fuzilar","remote","evacuate"],"teleport","#55d7b0"),
+ "matt":hero("Matt","Caçador de demônios",PHYSICAL,80,46,33,31,25,100,"slash","Disciplina","EXP por acertos e bônus por abates.",["katana","repulsion","life"],"hunter","#f2d2a2"),
+ "james":hero("James","Shura do ar · Kung Fu",ENERGY,88,37,34,37,33,105,"palm","Heroísmo","EXP por bloqueio, dano e recuperação.",["shear","yin","hurricane"],"flow","#b5e97f")
+}
+def mob(name,typ,level,hp,impact,armor,power,ward,speed,move_speed,cost,ranged,basic,sprite,passive=None):
+    return dict(name=name,type=typ,level=level,hp=hp,impact=impact,armor=armor,power=power,ward=ward,speed=speed,move_speed=move_speed,cost=cost,ranged=ranged,basic_id=basic,sprite=sprite,passive=passive)
 ENEMY={
- "scout":("Zangão batedor",70,2.4,12,0,1,False),
- "guard":("Zangão de combate",125,1.9,18,2,2,False),
- "sniper":("Zangão de suporte",90,2.0,11,1,2,True),
- "construct":("Constructo",250,1.3,26,5,3,False),
- "drone":("Drone arcano",120,2.05,14,2,2,True),
- "boss":("Dragão mecânico",650,1.1,36,7,5,False)
+ "scout":mob("Zangão batedor",PHYSICAL,2,22,20,18,14,17,120,2.7,1,False,"enemy_baton",0),
+ "guard":mob("Zangão de combate",PHYSICAL,3,32,28,27,18,21,95,2.0,2,False,"enemy_baton",1),
+ "whip":mob("Zangão de Chicote",ENERGY,3,31,24,20,31,24,105,2.25,2,False,"enemy_whip",2),
+ "sniper":mob("Zangão atirador",PHYSICAL,3,25,30,19,20,23,105,2.1,2,True,"enemy_shot",3),
+ "construct":mob("Zangão pesado",PHYSICAL,4,59,38,38,26,30,75,1.4,3,False,"enemy_baton",4),
+ "drone":mob("Zangão a jato",ENERGY,4,38,25,23,36,25,130,2.8,2,True,"enemy_cannon",5),
+ "elite":mob("Zangão de elite",PHYSICAL,5,78,44,44,32,36,100,1.7,4,False,"enemy_blade",6,"adaptive"),
+ "boss":mob("Zangão Chefe",ENERGY,7,150,55,48,55,48,95,1.3,5,True,"enemy_cannon",7,"repair")
 }
 WAVES=[
  ["scout","scout","guard","scout","guard","scout","scout","guard"],
- ["guard","scout","sniper","guard","scout","sniper","guard","scout","sniper","guard"],
- ["construct","drone","guard","scout","drone","construct","guard","sniper","drone","guard","scout"],
- ["construct","sniper","drone","construct","guard","sniper","scout","guard","drone","construct","sniper","guard"],
- ["construct","drone","sniper","boss","construct","drone","guard","sniper","construct","guard","drone","guard"]
+ ["guard","scout","sniper","whip","scout","sniper","guard","whip","sniper","guard"],
+ ["construct","drone","guard","whip","drone","construct","guard","sniper","drone","whip","scout"],
+ ["construct","sniper","drone","elite","whip","sniper","scout","guard","drone","construct","sniper","elite"],
+ ["construct","drone","sniper","boss","elite","drone","whip","sniper","construct","elite","drone","guard"]
 ]
-TOTAL_THREAT=sum(ENEMY[e][5] for w in WAVES for e in w)
+TOTAL_THREAT=sum(ENEMY[e]["cost"] for w in WAVES for e in w)
 class GameEngine:
  def __init__(self,seed=42):
     self.reset(seed)
@@ -118,11 +197,12 @@ class GameEngine:
     self.slots={f"S{i+1}":dict(id=f"S{i+1}",x=x,y=y,hero=None) for i,(x,y) in enumerate(SLOTS)}
     self.heroes={}
     for id,d in HEROES.items():
-        h=deepcopy(d);h.update(id=id,hp=d["hp"],hp_max=d["hp"],xp=0,level=1,slot=None,respawn_at=0,shield=0,buff=0,buff_until=0,basic_at=0,
+        h=deepcopy(d);h.update(id=id,hp=d["hp"],hp_max=d["hp"],xp=0,level=START_LEVEL,slot=None,respawn_at=0,shield=0,buff=0,buff_until=0,basic_at=0,passive_at=0,immune_until=0,
+                              basic_level=1,
                               moves=[dict(id=s,level=1,ready_at=0) for s in d["skills"][:2]])
         self.heroes[id]=h
     self.enemies=[];self.pending=[];self.next_deploy=0;self.next_wave_at=None;self.serial=0;self.total_abates=0;self.total_fugas=0;self.log=[]
-    self.draft_opcoes=[];self.draft_hero=None;self.drago_trace=[];self.drago_waves=[];self.drago_offers=[];self.drago_choices=[];self.drago_actions=[];self.drago_casts=[];self.drago_truncated=False;self.committed=set();self.events=[];self.wave_start=0
+    self.draft_opcoes=[];self.draft_hero=None;self.drago_trace=[];self.drago_waves=[];self.drago_offers=[];self.drago_choices=[];self.drago_actions=[];self.drago_casts=[];self.drago_truncated=False;self.committed=set();self.events=[];self.event_serial=0;self.wave_start=0
  def event(self,text):
     self.log.append(f"T{self.tick} · {text}");self.log=self.log[-100:]
  def active(self):
@@ -133,7 +213,7 @@ class GameEngine:
  def place_hero(self,sid,hid):
     if not self.can_deploy(hid,sid):return False
     h=self.heroes[hid];s=self.slots[sid]
-    h.update(slot=sid,x=s["x"],y=s["y"],hp=h["hp_max"],shield=0,buff=0,buff_until=0,basic_at=self.tick)
+    h.update(slot=sid,x=s["x"],y=s["y"],hp=h["hp_max"],shield=0,buff=0,buff_until=0,basic_at=self.tick,immune_until=0)
     for m in h["moves"]:m["ready_at"]=max(self.tick,m["ready_at"])
     s["hero"]=hid;self.next_deploy=self.tick+DEPLOY_DELAY;self.committed.add(hid)
     self.drago_actions.append([self.tick,"place",sid,hid]);self.event(h["name"]+" entrou em combate.")
@@ -150,31 +230,59 @@ class GameEngine:
     self.drago_waves.append(dict(wave=self.onda_idx+1,tick=self.tick,formation=[dict(slot=s["id"],hero=s["hero"]) for s in self.slots.values()],policies={h["id"]:[[m["id"],m["level"],SKILLS[m["id"]]["target"]] for m in h["moves"]] for h in self.active()}))
     self.event("Onda "+str(self.onda_idx+1)+" começou.")
  def spawn(self,kind,route):
-    name,hp,speed,atk,armor,cost,ranged=ENEMY[kind];self.serial+=1;x,y=point(route,0)
-    self.enemies.append(dict(id=self.serial,kind=kind,name=name,hp=hp,hp_max=hp,speed=speed,atk=atk,armor=armor,cost=cost,ranged=ranged,route=route,p=0,x=x,y=y,blocked=None,bypass=[],stun=0,slow=0,attack_at=self.tick+1))
+    d=deepcopy(ENEMY[kind]);self.serial+=1;x,y=point(route,0)
+    d.update(id=self.serial,kind=kind,hp_max=d["hp"],route=route,p=0,x=x,y=y,blocked=None,bypass=[],stun=0,slow=0,attack_at=self.tick+1,control_at=0,passive_at=self.tick if d["passive"]=="adaptive" else self.tick+10)
+    self.enemies.append(d)
     for h in self.active():
         if h["id"]=="yuina":self.xp(h,2)
  def xp(self,h,n):
-    if h["slot"] is not None and h["hp"]>0 and h["level"]<5:h["xp"]+=n
- def threshold(self,h):return 32+18*(h["level"]-1)
- def hit(self,h,e,amount):
+    if h["slot"] is not None and h["hp"]>0 and h["level"]<MAX_LEVEL:h["xp"]+=n
+ def threshold(self,h):return 32+18*(h["level"]-START_LEVEL)
+ def emit(self,kind,**event):
+    self.event_serial+=1;self.events.append(dict(id=self.event_serial,kind=kind,tick=self.tick,**event))
+ def attack_damage(self,a,d,s,rank=1,spread=False):
+    modifier=1
+    if a.get("passive")=="precision" and s["type"]==PHYSICAL:modifier*=1.15
+    if a.get("passive")=="solar_focus" and s["type"]==MYSTIC:modifier*=1.1
+    if a.get("passive")=="hunter" and d["hp"]/d["hp_max"]<.35:modifier*=1.2
+    critical=self.rng.randrange(24)==0
+    roll=self.rng.randint(85,100)
+    return damage_value(a,d,s,rank,roll,critical,spread,a.get("buff",0) if self.tick<a.get("buff_until",0) else 0,modifier),critical
+ def hit(self,h,e,s,rank=1,spread=False):
     if e["hp"]<=0:return 0
-    before=e["hp"];e["hp"]=max(0,before-max(1,amount-e["armor"]));actual=before-e["hp"]
+    dmg,crit=self.attack_damage(h,e,s,rank,spread)
+    if e["passive"]=="adaptive" and self.tick>=e["passive_at"]:
+        dmg=max(1,dmg//2);e["passive_at"]=self.tick+8
+    before=e["hp"];e["hp"]=max(0,before-dmg);actual=before-e["hp"]
+    self.emit("hit",attacker=h["id"],target=e["id"],x=e["x"],y=e["y"],damage=actual,effect=s["effect"],critical=crit,type=s["type"],effectiveness=effectiveness(s["type"],e["type"]))
     gain={"krystal":2,"liz":2,"vikki":1,"yuina":1,"tenma":2,"cory":2,"matt":2,"james":1}[h["id"]];self.xp(h,gain)
-    if e["hp"]<=0:
-        self.total_abates+=1;self.xp(h,9 if h["id"]=="matt" else 4)
+    if e["hp"]<=0:self.total_abates+=1;self.xp(h,9 if h["id"]=="matt" else 4)
     return actual
- def hurt(self,h,dmg):
-    remaining=max(1,dmg-h["defense"]);shield=min(h["shield"],remaining);h["shield"]-=shield;remaining-=shield
-    if remaining:
-        h["hp"]=max(0,h["hp"]-remaining)
-        if h["id"]=="vikki":self.xp(h,max(1,int(remaining/8)))
+ def hurt(self,h,dmg,attacker=None,move=None,crit=False):
+    if h["hp"]<=0 or h["slot"] is None:return 0
+    if self.tick<h["immune_until"]:
+        self.emit("status",x=h["x"],y=h["y"],label="Imune",target=h["id"]);return 0
+    if h["passive"]=="teleport" and self.tick>=h["passive_at"]:
+        h["passive_at"]=self.tick+12;self.emit("status",x=h["x"],y=h["y"],label="Esquiva",target=h["id"]);return 0
+    if h["passive"]=="reactive" and self.tick>=h["passive_at"]:
+        dmg=max(1,math.floor(dmg*.6));h["passive_at"]=self.tick+14
+    barrier=min(h["shield"],dmg);h["shield"]-=barrier;remaining=dmg-barrier
+    if h["passive"]=="premonition" and remaining>=h["hp"] and self.tick>=h["passive_at"]:
+        actual=max(0,h["hp"]-1);h["hp"]=1;h["immune_until"]=self.tick+4;h["passive_at"]=self.tick+18;self.xp(h,8)
+        self.emit("status",x=h["x"],y=h["y"],label="Premonição",target=h["id"]);self.event("Yuina: Premonição!")
+        return actual
+    before=h["hp"];h["hp"]=max(0,before-remaining);actual=before-h["hp"]
+    self.emit("hit",attacker=attacker["id"] if attacker else None,target=h["id"],x=h["x"],y=h["y"],damage=actual,effect=move["effect"] if move else "impact",critical=crit,type=move["type"] if move else PHYSICAL,effectiveness=effectiveness(move["type"],h["type"]) if move else 1)
+    if actual and h["id"]=="vikki":self.xp(h,max(1,int(actual/3)))
     if h["hp"]<=0:
         sid=h["slot"];self.slots[sid]["hero"]=None;h["slot"]=None;h["respawn_at"]=self.tick+DEPLOY_DELAY
         self.drago_actions.append([self.tick,"remove",sid,h["id"]]);self.event(h["name"]+" caiu. Retorno em 30 s.")
         for e in self.enemies:
             if e["blocked"]==h["id"]:e["blocked"]=None
- def is_ready(self,h,m):return h["slot"] is not None and h["hp"]>0 and self.tick>=m["ready_at"]
+    elif attacker and not attacker["ranged"] and h["passive"]=="flame":
+        self.hit(h,attacker,SKILLS["retaliation"])
+    return actual
+ def is_ready(self,h,m):return h["slot"] is not None and h["hp"]>0 and self.tick>=m["ready_at"] and self.tick>=h["immune_until"]
  def valid_target(self,h,m,target):
     s=SKILLS[m["id"]];kind=s["target"]
     if kind=="self":return h if target==h["id"] else None
@@ -200,42 +308,48 @@ class GameEngine:
     targets=([a] if s["target"]=="enemy" else [e for e in self.enemies if e["hp"]>0 and dist(a,e)<=s["radius"]]) if s["target"] in ("enemy","area","self") else []
     kind=s["kind"]
     if kind in ("heal","shield","buff"):
-        if kind=="heal": actual=min(power,a["hp_max"]-a["hp"]);a["hp"]+=actual
-        elif kind=="shield":actual=max(0,min(power,100-a["shield"]));a["shield"]+=actual
+        if kind=="heal": actual=min(power,a["hp_max"]-a["hp"]);a["hp"]+=actual;self.emit("status",x=a["x"],y=a["y"],label="+"+str(actual)+" PV",target=a["id"])
+        elif kind=="shield":actual=max(0,min(power,35-a["shield"]));a["shield"]+=actual
         else:actual=power;a["buff"]=power;a["buff_until"]=self.tick+duration
         if actual>0:self.xp(h,8+min(10,int(actual/10)))
     else:
-        if kind=="dome":h["shield"]=min(120,h["shield"]+power)
+        if kind=="dome":h["shield"]=min(35,h["shield"]+15)
         for e in targets:
-            if power:self.hit(h,e,power)
+            actual=self.hit(h,e,s,level,len(targets)>1) if power else 0
             if e["hp"]<=0:continue
             if kind in ("slow","stun","knockback","dome"):
                 self.xp(h,4)
                 if kind=="slow":e["slow"]=max(e["slow"],self.tick+duration)
+                elif e["kind"]=="boss":
+                    # A heavy suit cannot be held forever at a spawn point.
+                    if self.tick>=e["control_at"]:
+                        end=self.tick+min(3,duration);e["stun"]=max(e["stun"],end);e["control_at"]=end+5
                 elif kind=="stun":e["stun"]=max(e["stun"],self.tick+duration)
                 else:
                     e["p"]=max(0,e["p"]-(14 if mid=="remote" else 8));e["x"],e["y"]=point(e["route"],e["p"]);e["blocked"]=None;e["stun"]=max(e["stun"],self.tick+duration)
-            if kind=="drain":h["hp"]=min(h["hp_max"],h["hp"]+power*.35)
+            if kind=="drain":h["hp"]=min(h["hp_max"],h["hp"]+math.floor(actual*.35))
         if targets:self.xp(h,4)
-    m["ready_at"]=self.tick+s["cd"];self.drago_casts.append([self.tick,hid,mid,target]);self.event(h["name"]+": "+s["name"])
-    self.events.append(dict(kind="cast",hero=hid,skill=mid,x=a["x"],y=a["y"],tick=self.tick))
+    m["ready_at"]=self.tick+cooldown(s["cd"],h["speed"]);self.drago_casts.append([self.tick,hid,mid,target]);self.event(h["name"]+": "+s["name"])
+    self.emit("cast",hero=hid,skill=mid,x=a["x"],y=a["y"],effect=s["effect"])
     self.enemies=[e for e in self.enemies if e["hp"]>0];self.maybe_draft();return True
  def maybe_draft(self):
     if self.estado!="EM_ONDA":return
-    ready=[h for h in self.active() if h["level"]<5 and h["xp"]>=self.threshold(h)]
+    ready=[h for h in self.active() if h["level"]<MAX_LEVEL and h["xp"]>=self.threshold(h)]
     if not ready:return
     h=sorted(ready,key=lambda h:(-h["xp"],h["id"]))[0];self.draft_hero=h["id"]
     pool=[dict(kind="melhoria",hero_id=h["id"],man_id=m["id"]) for m in h["moves"] if m["level"]<5]
     pool += [dict(kind="nova",hero_id=h["id"],man_id=id) for id in h["skills"] if id not in [m["id"] for m in h["moves"]]]
+    if h["basic_level"]<5:pool.append(dict(kind="melhoria",hero_id=h["id"],man_id=h["basic_id"]))
     pool += [dict(kind="melhoria",hero_id=h["id"],man_id="vitality"),dict(kind="melhoria",hero_id=h["id"],man_id="power")]
     self.draft_opcoes=self.rng.sample(pool,min(3,len(pool)));self.drago_offers.append(dict(tick=self.tick,cards=[[c["kind"],c["hero_id"],c["man_id"]] for c in self.draft_opcoes]));self.estado="DRAFT"
  def choose_draft(self,index):
     if self.estado!="DRAFT" or not isinstance(index,int) or not 0<=index<len(self.draft_opcoes):return False
-    c=self.draft_opcoes[index];h=self.heroes[c["hero_id"]];h["xp"]-=self.threshold(h);h["level"]+=1;h["hp_max"]+=12;h["hp"]=min(h["hp_max"],h["hp"]+12);h["atk"]+=2
+    c=self.draft_opcoes[index];h=self.heroes[c["hero_id"]];h["xp"]-=self.threshold(h);h["level"]+=1;h["hp_max"]+=5;h["hp"]=min(h["hp_max"],h["hp"]+5);h["impact"]+=2;h["power"]+=2;h["armor"]+=1;h["ward"]+=1;h["speed"]+=3;h["interval"]=cooldown(SKILLS[h["basic_id"]]["cd"],h["speed"])
     mid=c["man_id"]
     if c["kind"]=="nova":h["moves"].append(dict(id=mid,level=1,ready_at=self.tick))
-    elif mid=="vitality":h["hp_max"]+=35;h["hp"]+=35;h["defense"]+=1
-    elif mid=="power":h["atk"]+=6
+    elif mid=="vitality":h["hp_max"]+=12;h["hp"]+=12;h["armor"]+=2;h["ward"]+=2
+    elif mid=="power":h["impact"]+=5;h["power"]+=5
+    elif mid==h["basic_id"]:h["basic_level"]+=1
     else:next(m for m in h["moves"] if m["id"]==mid)["level"]+=1
     self.drago_choices.append(dict(tick=self.tick,index=index,card=[c["kind"],c["hero_id"],mid]));self.event(h["name"]+" evoluiu para Nv. "+str(h["level"]));self.draft_opcoes=[];self.draft_hero=None;self.estado="EM_ONDA";self.maybe_draft();return True
  def step_tick(self):
@@ -245,18 +359,26 @@ class GameEngine:
         self.onda_idx+=1;self.start_wave()
     while self.pending and self.pending[0][0]<=self.tick:
         _,route,kind=self.pending.pop(0);self.spawn(kind,route)
-    # Ordinary attacks only; no active maneuver is ever invoked here.
+    # Only basic moves are automatic. Passives are a separate trigger system.
     for h in self.active():
+        if h["passive"]=="flow" and self.tick>=h["passive_at"]:
+            h["passive_at"]=self.tick+10
+            allies=[a for a in self.active() if a["id"]!=h["id"] and a["hp"]<a["hp_max"] and dist(h,a)<=22]
+            for a in [h]+([min(allies,key=lambda a:dist(h,a))] if allies else []):
+                n=min(a["hp_max"]-a["hp"],max(1,math.floor(a["hp_max"]*.06)));a["hp"]+=n
+                if n:self.xp(h,2);self.emit("status",x=a["x"],y=a["y"],label="+"+str(n)+" PV",target=a["id"])
         targets=[e for e in self.enemies if e["hp"]>0 and dist(h,e)<=h["range"]]
-        if targets and self.tick>=h["basic_at"]:
-            e=max(targets,key=lambda e:e["p"]/ROUTE_CACHE[e["route"]][1]);self.hit(h,e,h["atk"]+(h["buff"] if self.tick<h["buff_until"] else 0));h["basic_at"]=self.tick+h["interval"]
+        if targets and self.tick>=h["basic_at"] and self.tick>=h["immune_until"]:
+            e=max(targets,key=lambda e:e["p"]/ROUTE_CACHE[e["route"]][1]);self.hit(h,e,SKILLS[h["basic_id"]],h["basic_level"]);h["basic_at"]=self.tick+cooldown(SKILLS[h["basic_id"]]["cd"],h["speed"])
     self.enemies=[e for e in self.enemies if e["hp"]>0]
     for e in self.enemies:
+        if e["hp"]<=0:continue
+        if e["passive"]=="repair" and self.tick>=e["passive_at"]:e["hp"]=min(e["hp_max"],e["hp"]+max(1,math.floor(e["hp_max"]*.05)));e["passive_at"]=self.tick+10
         if e["stun"]>self.tick:continue
         if e["ranged"]:
-            nearby=[h for h in self.active() if dist(h,e)<=17]
+            nearby=[h for h in self.active() if dist(h,e)<=SKILLS[e["basic_id"]]["range"]]
             if nearby and self.tick>=e["attack_at"]:
-                self.hurt(min(nearby,key=lambda h:dist(h,e)),e["atk"]);e["attack_at"]=self.tick+4
+                h=min(nearby,key=lambda h:dist(h,e));sk=SKILLS[e["basic_id"]];n,crit=self.attack_damage(e,h,sk);self.hurt(h,n,e,sk,crit);e["attack_at"]=self.tick+cooldown(sk["cd"],e["speed"])
         else:
             h=self.heroes.get(e["blocked"])
             if h is None or h["slot"] is None or dist(e,h)>11:e["blocked"]=None
@@ -268,9 +390,11 @@ class GameEngine:
                     e["blocked"]=h["id"];self.xp(h,5 if h["id"] in ("vikki","james") else 1);break
             if e["blocked"]:
                 h=self.heroes[e["blocked"]]
-                if self.tick>=e["attack_at"]:self.hurt(h,e["atk"]);e["attack_at"]=self.tick+3
+                if self.tick>=e["attack_at"]:
+                    sk=SKILLS[e["basic_id"]];n,crit=self.attack_damage(e,h,sk);self.hurt(h,n,e,sk,crit);e["attack_at"]=self.tick+cooldown(sk["cd"],e["speed"])
                 if e["blocked"]:continue
-        e["p"]+=e["speed"]*(.45 if e["slow"]>self.tick else 1);e["x"],e["y"]=point(e["route"],e["p"])
+        e["p"]+=e["move_speed"]*(.45 if e["slow"]>self.tick else 1);e["x"],e["y"]=point(e["route"],e["p"])
+    self.enemies=[e for e in self.enemies if e["hp"]>0]
     arrived=[e for e in self.enemies if e["p"]>=ROUTE_CACHE[e["route"]][1]]
     for e in arrived:self.vidas=max(0,self.vidas-e["cost"]);self.total_fugas+=1
     self.enemies=[e for e in self.enemies if e not in arrived]
@@ -285,14 +409,16 @@ class GameEngine:
     committed=[self.heroes[k] for k in self.committed]
     maximum=sum(h["hp_max"] for h in committed)
     readiness=sum(max(0,h["hp"]) for h in self.active())/maximum if maximum else 0
-    threat=(sum(ENEMY[k][5] for w in WAVES[self.onda_idx+1:] for k in w)+sum(ENEMY[k][5] for _,_,k in self.pending)+sum(e["cost"]*e["hp"]/e["hp_max"] for e in self.enemies))/TOTAL_THREAT
+    threat=(sum(ENEMY[k]["cost"] for w in WAVES[self.onda_idx+1:] for k in w)+sum(ENEMY[k]["cost"] for _,_,k in self.pending)+sum(e["cost"]*e["hp"]/e["hp_max"] for e in self.enemies))/TOTAL_THREAT
     if self.estado=="VITORIA":threat=0
     a=(self.vidas/20)*readiness-threat
     self.drago_trace.append([self.tick,self.vidas,round(readiness,6),round(threat,6),round(a,6)])
  def export_state(self):
     hs=[]
     for h in self.heroes.values():
-        item={k:v for k,v in h.items() if k!="moves"};item["moves"]=[{**SKILLS[m["id"]],**m,"remaining":max(0,m["ready_at"]-self.tick),"available":self.is_ready(h,m)} for m in h["moves"]]
+        item={k:v for k,v in h.items() if k!="moves"};item["moves"]=[{**SKILLS[m["id"]],**m,"cd":cooldown(SKILLS[m["id"]]["cd"],h["speed"]),"remaining":max(0,m["ready_at"]-self.tick),"available":self.is_ready(h,m)} for m in h["moves"]]
+        item["basic"]={**SKILLS[h["basic_id"]],"id":h["basic_id"],"level":h["basic_level"],"cd":cooldown(SKILLS[h["basic_id"]]["cd"],h["speed"]),"remaining":max(0,h["basic_at"]-self.tick),"automatic":True}
+        item["passive_name"],item["passive_desc"]=PASSIVES[h["passive"]];item["passive_remaining"]=max(0,h["passive_at"]-self.tick);item["immune_remaining"]=max(0,h["immune_until"]-self.tick)
         item["next"]=self.threshold(h);item["ready"]=any(m["available"] for m in item["moves"]);item["blocked"]=sum(e["blocked"]==h["id"] for e in self.enemies);item["deploy_wait"]=max(0,self.next_deploy-self.tick,h["respawn_at"]-self.tick);hs.append(item)
     return dict(seed=self.seed,tick=self.tick,estado=self.estado,vidas=self.vidas,wave=self.onda_idx+1,heroes=hs,slots=list(self.slots.values()),enemies=self.enemies,routes=ROUTES,deploy_wait=max(0,self.next_deploy-self.tick),draft=self.draft_opcoes,draft_hero=self.draft_hero,skills=SKILLS,events=self.events,logs=self.log,kills=self.total_abates,escapes=self.total_fugas,drago=dict(trace=self.drago_trace,waves=self.drago_waves,offers=self.drago_offers,choices=self.drago_choices,actions=self.drago_actions,casts=self.drago_casts,truncated=self.drago_truncated))
 game=GameEngine()
@@ -308,6 +434,6 @@ def api_cast(hid,mid,target):
 def api_choose(index):
     game.choose_draft(index);return api_state()
 </script>
-<script type="module" src="./drago-client.js?v=2.0.0"></script>
-<script src="./game/ui.js?v=2.0.0"></script>
+<script type="module" src="./drago-client.js?v=2.1.0"></script>
+<script src="./game/ui.js?v=2.1.0"></script>
 </body></html>

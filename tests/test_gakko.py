@@ -1,6 +1,6 @@
 import unittest,sys,pathlib
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]))
-from game.engine import GameEngine, HEROES, SKILLS, MAX_BLOCK, DEPLOY_DELAY, point
+from game.engine import GameEngine, HEROES, SKILLS, MAX_BLOCK, DEPLOY_DELAY, point, cooldown, damage_value, effectiveness, PHYSICAL, ENERGY, MYSTIC, START_LEVEL
 class GakkoTest(unittest.TestCase):
  def test_deployment_and_return(self):
     g=GameEngine();self.assertEqual(g.estado,"PREP");self.assertFalse(g.active());self.assertTrue(g.place_hero("S2","vikki"))
@@ -26,7 +26,7 @@ class GakkoTest(unittest.TestCase):
  def test_draft_pauses_and_advances(self):
     g=GameEngine();g.place_hero("S1","yuina");h=g.heroes["yuina"];h["xp"]=g.threshold(h);g.maybe_draft()
     self.assertEqual(g.estado,"DRAFT");before=g.tick;g.step_tick();self.assertEqual(g.tick,before)
-    self.assertTrue(g.choose_draft(0));self.assertEqual(h["level"],2);self.assertEqual(g.estado,"EM_ONDA")
+    self.assertTrue(g.choose_draft(0));self.assertEqual(h["level"],6);self.assertEqual(g.estado,"EM_ONDA")
  def test_trace(self):
     g=GameEngine();g.place_hero("S2","james")
     for _ in range(60):
@@ -36,4 +36,33 @@ class GakkoTest(unittest.TestCase):
     self.assertTrue(all(-1<=p[4]<=1 for p in g.drago_trace))
     self.assertEqual(len(g.drago_waves[0]["formation"]),8)
     self.assertEqual(len(HEROES),8)
+ def test_type_matrix_and_damage_formula(self):
+    self.assertEqual(effectiveness(PHYSICAL,MYSTIC),1.5)
+    self.assertEqual(effectiveness(MYSTIC,ENERGY),1.5)
+    self.assertEqual(effectiveness(ENERGY,PHYSICAL),1.5)
+    for a,b in [(PHYSICAL,ENERGY),(ENERGY,MYSTIC),(MYSTIC,PHYSICAL)]:self.assertEqual(effectiveness(a,b),.5)
+    self.assertEqual(effectiveness(ENERGY,ENERGY),1)
+    a=dict(type=PHYSICAL,level=5,impact=40,power=20);d=dict(type=MYSTIC,armor=20,ward=40)
+    physical=dict(type=PHYSICAL,power=100);magical=dict(type=MYSTIC,power=100)
+    # floor(floor((4*100*40/20)/50)+2) = 18; STAB 1.25 and favorable 1.5 = 33.
+    self.assertEqual(damage_value(a,d,physical),33)
+    self.assertEqual(damage_value(a,d,magical),6)
+    self.assertEqual(cooldown(12,150),8)
+    self.assertEqual(cooldown(12,80),15)
+ def test_basic_assignment_and_passive(self):
+    g=GameEngine();g.place_hero("S1","yuina");h=g.heroes["yuina"]
+    self.assertEqual(h["basic_id"],"shuriken");self.assertIn("shuriken",g.heroes["tenma"]["skills"])
+    self.assertFalse(g.cast("yuina","shuriken",1))
+    g.hurt(h,1000);self.assertEqual(h["hp"],1);self.assertEqual(h["immune_until"],4);self.assertEqual(h["passive_at"],18)
+    self.assertFalse(g.is_ready(h,h["moves"][0]));g.hurt(h,10);self.assertEqual(h["hp"],1)
+    g.tick=4;self.assertTrue(g.is_ready(h,h["moves"][0]));g.hurt(h,100);self.assertIsNone(h["slot"])
+ def test_cooldown_and_basic_hit_fx(self):
+    g=GameEngine();g.place_hero("S1","yuina");h=g.heroes["yuina"];g.spawn("scout","oeste");e=g.enemies[-1];e["x"]=h["x"];e["y"]=h["y"]
+    g.step_tick()
+    self.assertTrue(any(e["kind"]=="hit" and e["attacker"]=="yuina" for e in g.events))
+    self.assertEqual(g.drago_casts,[]);self.assertEqual(h["basic_at"],g.tick+cooldown(SKILLS["shuriken"]["cd"],h["speed"]))
+ def test_boss_control_resistance(self):
+    g=GameEngine();g.place_hero("S1","liz");h=g.heroes["liz"];g.spawn("boss","oeste");e=g.enemies[-1];e["x"]=h["x"];e["y"]=h["y"]
+    self.assertTrue(g.cast("liz","paralysis",e["id"]));self.assertEqual(e["stun"],3);self.assertEqual(e["control_at"],8)
+    h["moves"][1]["ready_at"]=0;g.tick=1;self.assertTrue(g.cast("liz","paralysis",e["id"]));self.assertEqual(e["stun"],3)
 if __name__=="__main__":unittest.main()

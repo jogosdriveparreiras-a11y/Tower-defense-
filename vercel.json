@@ -1,6 +1,6 @@
 {
   "framework": null,
-  "buildCommand": "node tests/version-guard.js && npm run benchmark:publish && mkdir -p public/lib public/game && cp index.html frost.html mapa1.jpg drago-client.js public/ && cp lib/drago-version.js lib/drago-metrics.js lib/drago-record.js public/lib/ && cp game/ui.js public/game/ && cp -r assets public/",
+  "buildCommand": "node tests/version-guard.js && npm run benchmark:publish && mkdir -p public/lib public/game && cp index.html frost.html mapa1.jpg drago-client.js public/ && cp lib/*.js public/lib/ && cp game/ui.js public/game/ && cp -r assets public/",
   "outputDirectory": "public",
   "functions": {
     "api/drago.js": {

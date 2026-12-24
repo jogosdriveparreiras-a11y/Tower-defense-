@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { RELEASES, CURRENT_RELEASE } from "../lib/drago-version.js";
 const html=readFileSync("index.html","utf8"), duplicate=readFileSync("frost.html","utf8");
+if(!html.includes('name="frostguard-version" content="'+CURRENT_RELEASE.version+'"')||!html.includes('drago-client.js?v='+CURRENT_RELEASE.version))throw Error("HTML não corresponde à versão atual (meta + cache bust)");
 if(html!==duplicate)throw Error("index.html e frost.html devem permanecer idênticos");
 const actual=html.split('<script type="text/python" id="game-engine">')[1].split("</script>")[0];
 const hash=createHash("sha256").update(actual).digest("hex");

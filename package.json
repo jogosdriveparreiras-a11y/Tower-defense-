@@ -1,1 +1,1 @@
-{"name":"frostguard-td","private":true,"type":"module","scripts":{"test":"node --test tests/*.test.js && python3 tests/test_engine.py"},"dependencies":{"@vercel/blob":"^2.0.0"}}
+{"name":"frostguard-td","private":true,"type":"module","scripts":{"test":"node --test tests/*.test.js && python3 tests/test_engine.py","benchmark":"node scripts/publish-benchmarks.mjs --local","benchmark:publish":"node scripts/publish-benchmarks.mjs"},"dependencies":{"@vercel/blob":"^2.0.0"}}

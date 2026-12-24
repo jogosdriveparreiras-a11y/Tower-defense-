@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="frostguard-version" content="1.1.0" />
   <title>FrostGuard TD — Simulador Roguelike (Python/Pyodide)</title>
   <script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
   <style>
@@ -403,15 +404,20 @@
     <button data-tab="tab-config">Config</button>
     <button data-tab="tab-drago">Balanceamento</button>
   </nav>
-  <p class="notice" style="margin:0 0 10px;font-size:11px">Telemetria anônima de partidas para balanceamento DRAGO. Sem conta, nome ou identificação pessoal. <label><input type="checkbox" id="drago-optout"> Não enviar meus dados de jogo</label> (registros já enviados permanecem anônimos).</p>
+  
   <section id="tab-drago" class="tab-panel">
     <div class="card">
       <div class="slot-panel-title"><span>DRAGO — Balanceamento por versão</span><button class="btn small" id="drago-refresh">Atualizar</button></div>
       <div class="notice" id="drago-status">Carregando telemetria...</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0">
+        <button class="btn small" id="drago-human">Partidas reais</button>
+        <button class="btn small" id="drago-lab">Simulações</button>
+        <button class="btn small" id="drago-local">Neste navegador</button>
+      </div>
       <div id="drago-dashboard"></div>
       <button class="btn small" id="drago-export" style="margin-top:8px">Exportar resumo JSON</button>
     </div>
-    <div class="card notice">Unidade: run, tempo em ticks de combate. As dimensões não formam uma nota única. N/A indica inaplicabilidade ou falta de suporte; os dados são observacionais, não evidência causal. O protocolo e os parâmetros são versionados no Git.</div>
+    <div class="card notice">Instrumento de pesquisa: registro automático de ações e estados da partida, sem identificação pessoal. Resultados simulados não entram na população humana. Unidade: run, tempo em ticks de combate. As dimensões não formam uma nota única. N/A indica inaplicabilidade ou falta de suporte; os dados são observacionais, não evidência causal. O protocolo e os parâmetros são versionados no Git.</div>
   </section>
 
   <!-- ABA MAPA -->
@@ -1819,7 +1825,7 @@ def api_set_opts(edit_between, pause_respawn):
 <!-- =========================================================
      CAMADA DE INTERFACE (JS / Canvas / Touch Mobile)
      ========================================================= -->
-<script type="module" src="./drago-client.js"></script>
+<script type="module" src="./drago-client.js?v=1.1.0"></script>
 <script>
   let pyodide = null;
   let state = null;

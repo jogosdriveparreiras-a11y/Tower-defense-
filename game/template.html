@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-br">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="frostguard-version" content="2.2.0">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="frostguard-version" content="2.2.1">
 <title>Gakko Chikara TD</title>
 <style>
 :root{color-scheme:dark;--bg:#0a121b;--card:#142531;--line:#2e4755;--text:#ebf5f8;--muted:#a4bfca;--gold:#eec786;--border:#2e4755;--teal:#57e1c6}
@@ -23,7 +23,7 @@
 <script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
 </head>
 <body>
-<header><div><h1>GAKKO CHIKARA <span style="color:var(--teal)">TD</span></h1><small>Defesa tática · 2.2.0</small></div><div class="hud"><div class="stat life"><b id="life">20</b><small>VIDAS</small></div><div class="stat"><b id="wave">1/5</b><small>ONDA</small></div><div class="stat"><b id="clock">00:00</b><small>TEMPO</small></div><div class="stat deploy"><b id="deploy-time">Livre</b><small>IMPLANTAÇÃO</small></div></div></header>
+<header><div><h1>GAKKO CHIKARA <span style="color:var(--teal)">TD</span></h1><small>Defesa tática · 2.2.1</small></div><div class="hud"><div class="stat life"><b id="life">20</b><small>VIDAS</small></div><div class="stat"><b id="wave">1/5</b><small>ONDA</small></div><div class="stat"><b id="clock">00:00</b><small>TEMPO</small></div><div class="stat deploy"><b id="deploy-time">Livre</b><small>IMPLANTAÇÃO</small></div></div></header>
 <main>
 <nav class="tabs"><button data-tab="tab-mapa" class="active">Combate</button><button data-tab="tab-herois">Elenco</button><button data-tab="tab-drago">Balanceamento</button><button data-tab="tab-config">Config</button></nav>
 <section id="tab-mapa" class="tab-panel active">
@@ -33,7 +33,7 @@
 <div class="card"><div class="slot-panel-title"><span>Implantar personagem</span><small id="roster-status">Escolha inicial</small></div><div id="roster" class="roster" style="margin-top:8px"></div></div>
 </div><aside><div class="card" id="hero-panel"></div><div class="card"><div class="slot-panel-title"><span>Eventos</span><small id="kills"></small></div><div id="log" class="log"></div></div></aside></div>
 </section>
-<section id="tab-herois" class="tab-panel"><div class="card"><h2 style="margin:0 0 8px">Elenco</h2><div id="all-roster" class="roster"></div><p class="notice">As Posturas são formas individuais de obter EXP. Ao subir de nível, cada personagem escolhe uma carta: nova manobra, aprimoramento ou atributo.</p><div id="roster-details"></div></div></section>
+<section id="tab-herois" class="tab-panel"><div class="card"><h2 style="margin:0 0 8px">Elenco</h2><div id="all-roster" class="roster"></div><p class="notice">As Posturas são formas individuais de obter EXP. Ao subir de nível, cada personagem escolhe uma carta: desbloquear uma manobra ou aumentar sua estrela (máximo 5★). Os atributos base permanecem fixos.</p><div id="roster-details"></div></div></section>
 <section id="tab-drago" class="tab-panel"><div class="card"><div class="slot-panel-title"><span>DRAGO — Balanceamento por versão</span><button class="small" id="drago-refresh">Atualizar</button></div><div class="notice" id="drago-status">Carregando...</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0"><button class="small" id="drago-human">Partidas reais</button><button class="small" id="drago-lab">Simulações</button><button class="small" id="drago-local">Neste navegador</button></div><div id="drago-dashboard"></div><button class="small" id="drago-export">Exportar resumo JSON</button></div><div class="card notice">Registro automático de ações e estados da partida, sem identificação pessoal. As simulações são mantidas separadas das partidas humanas. Os protocolos FrostGuard e Gakko são distintos; diferenças entre eles são descritivas, não efeito causal de uma única alteração.</div></section>
 <section id="tab-config" class="tab-panel"><div class="card"><h2>Configuração</h2><div class="config-row"><label for="seed">Seed</label><input id="seed" type="number" value="42" step="1"><button id="reset">Nova partida</button><button id="audio-toggle">Vozes: ON</button><button id="sfx-toggle">Efeitos: ON</button></div><p class="notice">Cada passo corresponde a um segundo de combate. Posicionar um herói inicia o relógio automaticamente. A partida não pausa ao mudar de aba ou selecionar manobra, apenas nas cartas e na ficha.</p><p class="notice">Os retratos são provisórios; atributos e manobras são adaptações de design baseadas nas fichas do RPG.</p></div></section>
 </main>
@@ -42,6 +42,6 @@
 <div class="modal" id="end-modal" role="dialog" aria-modal="true"><div class="modal-content"><h2 id="end-title"></h2><p id="end-result"></p><button id="end-restart">Nova partida</button> <button id="end-balance">Balanceamento</button></div></div>
 <div id="loading">Carregando motor do Gakko Chikara TD…</div>
 <script type="text/python" id="game-engine">__ENGINE__</script>
-<script type="module" src="./drago-client.js?v=2.2.0"></script>
-<script src="./game/ui.js?v=2.2.0"></script>
+<script type="module" src="./drago-client.js?v=2.2.1"></script>
+<script src="./game/ui.js?v=2.2.1"></script>
 </body></html>

@@ -40,3 +40,7 @@ A escala de PV/atributos e níveis, dano tipado, passivas, heróis, inimigos e c
 Sem alteração do protocolo drago-gakko-2, da função experimental de vantagem/traço ou da suíte gakko-bench-v2. Alterações nas regras: tipo independente da categoria de dano; 500 pontos base por herói, níveis 5–12 sem crescimento permanente dos atributos; estrelas independentes de manobras; oito passivas e novas técnicas adaptadas do RPG. A disponibilidade usa PV máximos efetivos da mesma forma que o motor, inclusive bônus temporário de Proteção. A whitelist de manobras aceita voodoo, cannon e drake na 2.2.0, não nas versões anteriores. O build exige histórico e arquiva bruto e resumo do novo torneio antes da publicação.
 
 Resultado local da suíte completa (sementes 1–100): 668 vitórias, 132 derrotas, 0 censuradas (83,5%). Vitórias por agente: básico 0/100, aleatório 98/100, dano direto 73/100, proteção/recuperação 100/100, controle 100/100, mobilidade 99/100, equilíbrio tático 98/100, antecipação 100/100. Dados sintéticos, não inferência sobre habilidade de jogadores humanos.
+
+## Gakko 2.2.1
+
+Correção de texto do Elenco, sem alteração de regras ou função DRAGO. O motor e as políticas são idênticos aos da 2.2.0; as simulações são executadas novamente e arquivadas como release própria, sem combinar as duas amostras.

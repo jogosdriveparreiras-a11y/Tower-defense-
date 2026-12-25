@@ -49,11 +49,12 @@ test("record whitelist and schema checks",()=>{
   assert.equal(out.strategy,"kael");assert.equal(out.firstOfferNew,null);assert.equal(out.unknown,undefined);
   assert.throws(()=>sanitizeRecord({...a,trace:[[0,20,1,0,0]]}));
 });
-test("new manual moves only accepted on 2.2.0",()=>{
+test("new manual moves accepted from 2.2.0",()=>{
   const v=RELEASES.find(r=>r.version==="2.2.0"),previous=RELEASES.find(r=>r.version==="2.1.0");
   const a=record([0,.2],"success",{version:v.version,protocol:v.protocol,id:"abcd1234-1234-1234-1234-123456789abc",revision:1,seed:42,
     waves:[{wave:1,tick:0,formation:Array.from({length:8},(_,i)=>({slot:"S"+(i+1),hero:i===0?"liz":null})),policies:{}}],
     offers:[],choices:[],actions:[],casts:[[1,"liz","voodoo",1],[1,"vikki","cannon",1],[1,"matt","drake",1]]});
   assert.equal(sanitizeRecord(a).casts.length,3);
+  assert.equal(sanitizeRecord({...a,version:"2.2.1"}).casts.length,3);
   assert.throws(()=>sanitizeRecord({...a,version:previous.version}));
 });

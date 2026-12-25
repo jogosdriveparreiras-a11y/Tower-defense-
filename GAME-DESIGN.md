@@ -1,35 +1,454 @@
-# Gakko Chikara TD — 2.1.0
+# Gakko Chikara TD — 2.2.0
 
-Os atributos/valores abaixo são adaptações para TD, não cópias dos números das fichas do RPG. As referências do Drive são Aventuras Gakko Chikara.docx (Zangões humanos armados, armadura e voo; Zangão de Chicote; Cruise), Resumo Gakko Aventuras.docx (Colmeias e organização tecnológica), Personagens.docx, fichas, rituais, manobras e espadas consultados na 2.0.0. As artes são interpretações visuais originais.
+Os valores numéricos são adaptações para TD, não a transcrição das fichas do RPG.
 
-## Regra de combate
+## Fontes e interpretação
 
-Cada tick = 1 s. Implantação a cada 30 s, retorno individual 30 s, até quatro inimigos melee bloqueados por herói. Seis pontos são centrados nos círculos da imagem; S7 e S8 são plataformas adicionais marcadas. O portrait e as manobras ficam no canto inferior direito ao selecionar o sprite; clicar no retrato pausa para abrir a ficha. Não pausa em outras abas. Ataques básicos são a primeira manobra e executam automaticamente; manobras manuais são selecionadas e têm alvo. A mesma definição de manobra pode ser básica em um personagem e manual em outro. Shuriken é o exemplo. Alertas de manobra pronta consideram somente as manuais, nunca o ataque básico.
+- [Ideias PCs.docx](https://docs.google.com/document/d/1F0uvONfRPtj80pWfaL1G2IOdYwkA7Sij/edit): técnicas, equipamentos, conceitos de evolução.
+- [Manobras Vikki.docx](https://docs.google.com/document/d/1fsTEKAtnpvsnl96X3zwPy1vW-jtZ8R6P/edit): técnicas de luta livre (Giant Swing, Scorpion Deathlock), fogo.
+- [Espadas do Matt2.docx](https://docs.google.com/document/d/1759r3Q4JHCsSoMzDBP-9-CfDmWaS8NEc/edit): katanas e espadas de repulsão e absorção de vida.
+- [Resumo das fichas.docx](https://docs.google.com/document/d/126V_9MwN7Wb37xsh_xSt_X5Q_Vs-5lUF/edit), [Heroes MZ](https://docs.google.com/document/d/1rZnNhg32Uf-5daHc52x_O8qm2ys_XHDsBVdWehpZymg/edit) e [Liz 2.docx](https://docs.google.com/document/d/1IgKshO-d5bvvUw78haaM-N48GaGuDJQI/edit): arco, rituais, poderes, técnicas e adaptação dos jogos anteriores.
+- Aventuras Gakko Chikara.docx, Resumo Gakko Aventuras.docx e Personagens.docx: Zangões humanos armados, chicote, armadura, voo e a organização Colmeia. As artes são interpretações visuais originais.
 
-Fórmula baseada no núcleo de dano de Pokémon (https://bulbapedia.bulbagarden.net/wiki/Damage_calculation), adaptada aos tipos, escalas e multiplicadores especificados. Nível L, potência P, A/D = Impacto/Armadura para Físico ou Poder/Escudo para Energia/Místico:
+As categorias não classificam a natureza sobrenatural: a pistola e a flecha do Arco Solar são Físico/Poder (projéteis; a flecha é impulsionada por ritual), as lâminas místicas de Matt são Místico/Impacto e a rajada de Tenma é Energia/Impacto. Os efeitos de cura, teletransporte, barreiras, controle, a distribuição de atributos, potências e recargas são propostas de adaptação para o TD.
 
+## Regras
+
+Tick de 1 s, implantação e retorno em 30 s; máximo de quatro inimigos melee bloqueados por herói. Ataques básicos automáticos; manobras manuais com alvos. Ao clicar no sprite, retrato e habilidades aparecem no canto inferior direito; abrir ficha pausa o combate. Cartas também pausam. O mesmo ID de manobra pode ser básico ou manual de personagens diferentes, com níveis individuais.
+
+Dano (núcleo Pokémon adaptado):
+    
+    A/D = Impacto/Armadura se Categoria Impacto; Poder/Escudo se Categoria Poder
     base = floor(floor((floor(2*L/5)+2)*P*A/D)/50)+2
     dano = max(1, floor(base*área*crítico*aleatório*afinidade*eficácia*passiva))
 
-Área: 0,75 se mais de um alvo; crítico: 1,5, chance 1/24; aleatório: inteiro uniforme 85 a 100 dividido por 100. Afinidade 1,25 quando tipo da manobra = atacante; eficácia 1,5 na vantagem (Físico > Místico > Energia > Físico), 0,5 na desvantagem, 1 no mesmo tipo. Nenhum tipo imune. Barreiras temporárias absorvem dano após os modificadores, distintas do atributo Escudo. Dano e cura partem de valores inteiros. Efeitos de suporte têm valores fixos por grau de manobra, não usam fórmula de dano. Recarga = max(1, ceil(recarga base * 100 / Velocidade)). Tempo entre ataques básicos segue a mesma fórmula.
+Tipo independente: Físico > Místico > Energia > Físico; eficácia ×1,5 ou ×0,5; ×1 se igual. Afinidade ×1,25 se o tipo da manobra coincide com o atacante. Área ×0,75 se mais de um alvo; crítico base ×1,5 e chance 1/24; aleatório inteiro 85–100 dividido por 100. Status, passivas e redução de defesa podem afetar o dano. Barreiras temporárias não são o atributo Escudo. Potência de suporte é valor fixo de cura/barreira/bônus, não dano; barreira acumulada limitada a 60% dos PV máximos. Recarga real = max(1, ceil(recarga base × 100 / Velocidade efetiva)) ao executar a manobra.
 
-Níveis 5–9 (5 inicial); EXP individual via Postura. Cada nível +5 PV máximos com cura 5, +2 Impacto/Poder, +1 Armadura/Escudo, +3 Velocidade; escolher entre cartas de manobra (desbloqueio/aprimoramento), Vitalidade (+12 PV e +2 Armadura/Escudo) ou Potência (+5 Impacto/Poder). Grau 1–5 de manobras: +24% potência por grau adicional, +1 s de duração por grau. Básico pode ser aprimorado por carta, sem virar manual.
+Nível 5–12; cada nível obtido por Postura fornece uma carta, nunca pontos de atributos. Duas manobras manuais começam desbloqueadas em 1★, com o básico também 1★. A carta desbloqueia 1★ ou aumenta até 5★ (inclusive o ataque básico). As cinco estrelas têm valores próprios. Não há cartas de aumento de atributos. O jogador não maximiza todas as manobras na mesma partida. Os seis atributos base somam 500; buffs e Proteção são modificadores temporários, não crescimento permanente. EXP não sobe no nível máximo.
 
-| Herói | Tipo | PV | Nv. | Impacto | Armadura | Poder | Escudo | Velocidade | Básico | Postura |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---|---|
-| Krystal | Físico | 66 | 5 | 33 | 25 | 18 | 22 | 110 | Disparo de pistola | Precisão |
-| Liz | Místico | 54 | 5 | 15 | 18 | 42 | 32 | 90 | Flecha solar | Ritual |
-| Vikki | Energia | 94 | 5 | 40 | 38 | 35 | 30 | 85 | Soco de luta livre | Proteção |
-| Yuina | Energia | 58 | 5 | 24 | 20 | 29 | 32 | 125 | Arremessar Shuriken | Presságio |
-| Tenma | Energia | 70 | 5 | 26 | 28 | 40 | 35 | 100 | Impulso telecinético | Controle |
-| Cory | Energia | 68 | 5 | 34 | 25 | 33 | 26 | 145 | Chute Taekwondo | Mobilidade |
-| Matt | Físico | 80 | 5 | 46 | 33 | 31 | 25 | 100 | Corte de espada | Disciplina |
-| James | Energia | 88 | 5 | 37 | 34 | 37 | 33 | 105 | Palma do vento | Heroísmo |
+## Fichas
+| Herói | Tipo | PV | Impacto | Armadura | Poder | Escudo | Velocidade | Total | Postura |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---|
+| Krystal | Físico | 110 | 45 | 55 | 115 | 65 | 110 | 500 | Precisão |
+| Liz | Místico | 85 | 35 | 45 | 150 | 95 | 90 | 500 | Ritual |
+| Vikki | Energia | 145 | 95 | 75 | 65 | 45 | 75 | 500 | Proteção |
+| Yuina | Energia | 90 | 65 | 55 | 65 | 85 | 140 | 500 | Presságio |
+| Tenma | Energia | 100 | 65 | 60 | 105 | 70 | 100 | 500 | Controle |
+| Cory | Energia | 95 | 100 | 45 | 75 | 40 | 145 | 500 | Mobilidade |
+| Matt | Físico | 120 | 135 | 75 | 40 | 45 | 85 | 500 | Disciplina |
+| James | Energia | 125 | 80 | 65 | 80 | 55 | 95 | 500 | Heroísmo |
 
-Manobras completas, tipos, alvos, recargas/alcances e passivas são descritos pelas tabelas compartilhadas SKILLS, HEROES e PASSIVES em game/engine.py e apresentados no jogo (inclusive as bloqueadas). Não confundir aprimoramento (passiva) com carta de aprimoramento de manobra.
+## Aprimoramentos e Posturas
 
-Zangões: batedor, combate, chicote, atirador, pesado, a jato, elite com blindagem adaptativa (metade do dano a cada 8s), chefe com suit autorreparável (5% PV a cada 10s, imune a recuo, atordoamento limitado a 3s com 5s de imunidade subsequente). O lore não classifica todos esses modelos exatos; são adaptações a partir das armaduras, equipamento e tecnologia da Colmeia. Sprites correspondentes são originais e não representações canônicas.
+**Krystal — Headshot.** +1 ponto percentual de chance crítica e +2% de dano crítico por nível. Postura Precisão: EXP por acertos e dispositivos.
 
-Assets: atlas de heróis existente; assets/zangoes.webp e 4 efeitos sonoros curtos (slash, impact, energy, mystic), gerados para o jogo. Os eventos de dano são gerados pelo motor e permitem animar o atacante, o efeito no alvo e o valor de dano. Efeitos e vozes desligáveis independentemente.
+**Liz — Autocontrole.** A cada segundo, 1% de chance por nível de remover cada status mental. Postura Ritual: EXP por acertos e rituais.
 
-Regenerar index.html e frost.html com python game/build_html.py. Testar npm test e node tests/version-guard.js. Benchmark gakko-bench-v2 fixo, 8 estratégias × 100 sementes, grava versão e observação; versões anteriores permanecem imutáveis.
+**Vikki — Proteção.** +1% de PV máximos, Impacto, Armadura, Poder, Escudo e Velocidade por nível, para cada outro aliado em campo com status negativo. Postura Proteção: EXP por dano recebido e inimigos contidos.
+
+**Yuina — Premonição.** 2% de chance por nível de Yuina em campo de qualquer herói evitar completamente um golpe que o mataria. Postura Presságio: EXP por previsão de entradas, prevenção e retardamento.
+
+**Tenma — O Cubo.** +2% de dano por nível; cada manobra manual ofensiva consome 1% dos PV máximos. Postura Controle: EXP por dano e controle do avanço.
+
+**Cory — Teletransporte.** 2% de chance por nível de evitar completamente um ataque recebido. Postura Mobilidade: EXP por chutes, deslocamentos e resgates.
+
+**Matt — Fanático.** Cada Místico abatido por Matt concede +1% de dano contra Místicos por nível de Matt no momento do abate, até o fim da partida. Postura Disciplina: EXP por acertos e bônus por abates.
+
+**James — Herói.** +1% de dano por nível contra inimigos de nível superior ao próprio. Postura Heroísmo: EXP por bloqueio, dano e recuperação.
+
+A Premonição cancela o golpe letal integralmente, com popup na vítima e na Yuina; se ela for a vítima aparece apenas uma vez. Precisa de Yuina em campo. O Cubo aplica o aumento também ao básico; o custo só nas manobras manuais ofensivas com potência positiva. Fanático acumula o bônus por abate durante a partida, inclusive se Matt cair; não há inimigos Místicos na campanha Zangões atual (testado separadamente). Vikki conta apenas outros aliados em campo e preserva a proporção de PV ao mudar sua capacidade. Paralisia e Confusão impedem execução de manobras, e Autocontrole afeta estados mentais.
+
+## Manobras e cinco estrelas
+
+Potências, recargas base em segundos e alcance nas unidades do mapa. Na ficha do jogo também são exibidos recarga real, alvo, estrelas atuais, efeito e raio.
+
+### Krystal
+
+**Disparo de pistola** — Ataque Básico; Físico / Poder; alvo: enemy.
+
+| ★ | Potência | Recarga | Alcance | Efeito |
+|---:|---:|---:|---:|---|
+| 1 | 55 | 3 s | 28 | Causa dano ao inimigo. |
+| 2 | 65 | 3 s | 28 | Causa dano ao inimigo. |
+| 3 | 75 | 3 s | 30 | Causa dano ao inimigo. |
+| 4 | 85 | 2 s | 30 | Causa dano ao inimigo. |
+| 5 | 100 | 2 s | 32 | Causa dano ao inimigo. |
+
+**Inferner** — Manual inicial; Físico / Poder; alvo: enemy.
+
+| ★ | Potência | Recarga | Alcance | Efeito |
+|---:|---:|---:|---:|---|
+| 1 | 85 | 15 s | 30 | Dano; ignora 0% da defesa da categoria. |
+| 2 | 100 | 15 s | 31 | Dano; ignora 10% da defesa da categoria. |
+| 3 | 115 | 14 s | 32 | Dano; ignora 15% da defesa da categoria. |
+| 4 | 130 | 14 s | 33 | Dano; ignora 20% da defesa da categoria. |
+| 5 | 150 | 13 s | 35 | Dano; ignora 30% da defesa da categoria. |
+
+**Armadilha tática** — Manual inicial; Físico / Poder; alvo: area.
+
+| ★ | Potência | Recarga | Alcance | Efeito |
+|---:|---:|---:|---:|---|
+| 1 | 35 | 22 s | 30 | Dano e lentidão por 4 s. Raio 10. |
+| 2 | 45 | 22 s | 30 | Dano e lentidão por 5 s. Raio 11. |
+| 3 | 55 | 20 s | 32 | Dano e lentidão por 5 s. Raio 12. |
+| 4 | 65 | 20 s | 32 | Dano e lentidão por 6 s. Raio 13. |
+| 5 | 80 | 18 s | 34 | Dano e lentidão por 7 s. Raio 14. |
+
+**Preparo** — Manual a desbloquear; Físico / Poder; alvo: ally.
+
+| ★ | Potência | Recarga | Alcance | Efeito |
+|---:|---:|---:|---:|---|
+| 1 | 24 | 24 s | 30 | Concede barreira de 24 PV. |
+| 2 | 32 | 23 s | 30 | Concede barreira de 32 PV. |
+| 3 | 40 | 22 s | 30 | Concede barreira de 40 PV. |
+| 4 | 50 | 21 s | 30 | Concede barreira de 50 PV. |
+| 5 | 65 | 20 s | 30 | Concede barreira de 65 PV. |
+
+
+### Liz
+
+**Flecha do Arco Solar** — Ataque Básico; Físico / Poder; alvo: enemy.
+
+| ★ | Potência | Recarga | Alcance | Efeito |
+|---:|---:|---:|---:|---|
+| 1 | 55 | 3 s | 34 | Causa dano ao inimigo. |
+| 2 | 65 | 3 s | 34 | Causa dano ao inimigo. |
+| 3 | 80 | 3 s | 35 | Causa dano ao inimigo. |
+| 4 | 95 | 3 s | 36 | Causa dano ao inimigo. |
+| 5 | 110 | 2 s | 38 | Causa dano ao inimigo. |
+
+**Disparo Solar** — Manual inicial; Físico / Poder; alvo: enemy.
+
+| ★ | Potência | Recarga | Alcance | Efeito |
+|---:|---:|---:|---:|---|
+| 1 | 105 | 14 s | 37 | Dano; ignora 0% da defesa da categoria. |
+| 2 | 125 | 14 s | 37 | Dano; ignora 0% da defesa da categoria. |
+| 3 | 145 | 13 s | 38 | Dano; ignora 10% da defesa da categoria. |
+| 4 | 165 | 12 s | 40 | Dano; ignora 15% da defesa da categoria. |
+| 5 | 190 | 11 s | 42 | Dano; ignora 25% da defesa da categoria. |
+
+**Paralisia** — Manual inicial; Místico / Poder; alvo: enemy.
+
+| ★ | Potência | Recarga | Alcance | Efeito |
+|---:|---:|---:|---:|---|
+| 1 | 0 | 22 s | 35 | atordoamento por 4 s. |
+| 2 | 0 | 21 s | 35 | atordoamento por 5 s. |
+| 3 | 0 | 20 s | 35 | atordoamento por 6 s. |
+| 4 | 0 | 19 s | 35 | atordoamento por 7 s. |
+| 5 | 0 | 18 s | 35 | atordoamento por 8 s. |
+
+**Força de Hércules** — Manual a desbloquear; Místico / Poder; alvo: ally.
+
+| ★ | Potência | Recarga | Alcance | Efeito |
+|---:|---:|---:|---:|---|
+| 1 | 10 | 24 s | 32 | +10 Impacto temporário por 10 s. |
+| 2 | 14 | 24 s | 32 | +14 Impacto temporário por 11 s. |
+| 3 | 18 | 23 s | 32 | +18 Impacto temporário por 12 s. |
+| 4 | 22 | 22 s | 32 | +22 Impacto temporário por 13 s. |
+| 5 | 28 | 21 s | 32 | +28 Impacto temporário por 15 s. |
+
+**Boneco Voodoo** — Manual a desbloquear; Místico / Poder; alvo: enemy.
+
+| ★ | Potência | Recarga | Alcance | Efeito |
+|---:|---:|---:|---:|---|
+| 1 | 70 | 18 s | 32 | Dano místico; fragiliza o ataque do alvo em 10% por 4 s. |
+| 2 | 85 | 18 s | 32 | Dano místico; fragiliza o ataque do alvo em 15% por 5 s. |
+| 3 | 100 | 17 s | 34 | Dano místico; fragiliza o ataque do alvo em 20% por 6 s. |
+| 4 | 115 | 16 s | 34 | Dano místico; fragiliza o ataque do alvo em 25% por 7 s. |
+| 5 | 130 | 15 s | 36 | Dano místico; fragiliza o ataque do alvo em 30% por 8 s. |
+
+
+### Vikki
+
+**Soco de wrestling** — Ataque Básico; Físico / Impacto; alvo: enemy.
+
+| ★ | Potência | Recarga | Alcance | Efeito |
+|---:|---:|---:|---:|---|
+| 1 | 65 | 3 s | 12 | Causa dano ao inimigo. |
+| 2 | 75 | 3 s | 12 | Causa dano ao inimigo. |
+| 3 | 90 | 3 s | 12 | Causa dano ao inimigo. |
+| 4 | 105 | 2 s | 12 | Causa dano ao inimigo. |
+| 5 | 120 | 2 s | 12 | Causa dano ao inimigo. |
+
+**Giant Swing** — Manual inicial; Físico / Impacto; alvo: enemy.
+
+| ★ | Potência | Recarga | Alcance | Efeito |
+|---:|---:|---:|---:|---|
+| 1 | 65 | 17 s | 13 | Dano, recuo de 5 unidades e atordoamento por 2 s. |
+| 2 | 80 | 16 s | 13 | Dano, recuo de 6 unidades e atordoamento por 3 s. |
+| 3 | 95 | 16 s | 13 | Dano, recuo de 8 unidades e atordoamento por 3 s. |
+| 4 | 110 | 15 s | 13 | Dano, recuo de 10 unidades e atordoamento por 4 s. |
+| 5 | 125 | 14 s | 13 | Dano, recuo de 12 unidades e atordoamento por 4 s. |
+
+**Cúpula de Fogo** — Manual inicial; Energia / Poder; alvo: self.
+
+| ★ | Potência | Recarga | Alcance | Efeito |
+|---:|---:|---:|---:|---|
+| 1 | 55 | 28 s | 0 | Dano em área, recuo 4, atordoamento 2 s e barreira de 18 PV. Raio 10. |
+| 2 | 65 | 27 s | 0 | Dano em área, recuo 5, atordoamento 2 s e barreira de 24 PV. Raio 11. |
+| 3 | 75 | 26 s | 0 | Dano em área, recuo 6, atordoamento 3 s e barreira de 30 PV. Raio 12. |
+| 4 | 90 | 25 s | 0 | Dano em área, recuo 7, atordoamento 3 s e barreira de 36 PV. Raio 13. |
+| 5 | 105 | 24 s | 0 | Dano em área, recuo 8, atordoamento 4 s e barreira de 45 PV. Raio 14. |
+
+**Scorpion Deathlock** — Manual a desbloquear; Físico / Impacto; alvo: enemy.
+
+| ★ | Potência | Recarga | Alcance | Efeito |
+|---:|---:|---:|---:|---|
+| 1 | 75 | 22 s | 13 | Dano e atordoamento por 5 s. |
+| 2 | 90 | 22 s | 13 | Dano e atordoamento por 6 s. |
+| 3 | 105 | 21 s | 13 | Dano e atordoamento por 7 s. |
+| 4 | 120 | 20 s | 13 | Dano e atordoamento por 8 s. |
+| 5 | 140 | 18 s | 13 | Dano e atordoamento por 9 s. |
+
+**Vikki's Cannon** — Manual a desbloquear; Energia / Poder; alvo: enemy.
+
+| ★ | Potência | Recarga | Alcance | Efeito |
+|---:|---:|---:|---:|---|
+| 1 | 95 | 28 s | 17 | Dano de fogo concentrado; consome 2% dos PV máximos. |
+| 2 | 115 | 27 s | 18 | Dano de fogo concentrado; consome 2% dos PV máximos. |
+| 3 | 135 | 26 s | 19 | Dano de fogo concentrado; consome 2% dos PV máximos. |
+| 4 | 155 | 25 s | 20 | Dano de fogo concentrado; consome 2% dos PV máximos. |
+| 5 | 180 | 24 s | 22 | Dano de fogo concentrado; consome 2% dos PV máximos. |
+
+
+### Yuina
+
+**Arremessar Shuriken** — Ataque Básico; Físico / Impacto; alvo: enemy.
+
+| ★ | Potência | Recarga | Alcance | Efeito |
+|---:|---:|---:|---:|---|
+| 1 | 50 | 3 s | 30 | Projétil ninja. |
+| 2 | 60 | 3 s | 30 | Projétil ninja. 15% de chance de Ferido (1 PV/s por 3 s). |
+| 3 | 70 | 3 s | 31 | Projétil ninja. 25% de chance de Ferido (2 PV/s por 3 s). |
+| 4 | 85 | 3 s | 32 | Projétil ninja. 35% de chance de Ferido (2 PV/s por 4 s). |
+| 5 | 100 | 2 s | 34 | Projétil ninja. 50% de chance de Ferido (3 PV/s por 4 s). |
+
+**Sentido de Perigo** — Manual inicial; Energia / Poder; alvo: ally.
+
+| ★ | Potência | Recarga | Alcance | Efeito |
+|---:|---:|---:|---:|---|
+| 1 | 25 | 16 s | 33 | Concede barreira de 25 PV. |
+| 2 | 32 | 16 s | 33 | Concede barreira de 32 PV. |
+| 3 | 40 | 15 s | 33 | Concede barreira de 40 PV. |
+| 4 | 50 | 14 s | 33 | Concede barreira de 50 PV. |
+| 5 | 65 | 13 s | 33 | Concede barreira de 65 PV. |
+
+**Precognição** — Manual inicial; Energia / Poder; alvo: area.
+
+| ★ | Potência | Recarga | Alcance | Efeito |
+|---:|---:|---:|---:|---|
+| 1 | 0 | 25 s | 34 | lentidão por 5 s. Raio 12. |
+| 2 | 0 | 24 s | 34 | lentidão por 6 s. Raio 13. |
+| 3 | 0 | 23 s | 34 | lentidão por 7 s. Raio 14. |
+| 4 | 0 | 22 s | 34 | lentidão por 8 s. Raio 15. |
+| 5 | 0 | 20 s | 34 | lentidão por 9 s. Raio 16. |
+
+**Retorno Temporal** — Manual a desbloquear; Energia / Poder; alvo: ally.
+
+| ★ | Potência | Recarga | Alcance | Efeito |
+|---:|---:|---:|---:|---|
+| 1 | 24 | 32 s | 34 | Recupera 24 PV. |
+| 2 | 32 | 30 s | 34 | Recupera 32 PV. |
+| 3 | 40 | 28 s | 34 | Recupera 40 PV. Remove estados negativos. |
+| 4 | 50 | 26 s | 34 | Recupera 50 PV. Remove estados negativos. |
+| 5 | 65 | 24 s | 34 | Recupera 65 PV. Remove estados negativos. |
+
+
+### Tenma
+
+**Impulso telecinético** — Ataque Básico; Energia / Poder; alvo: enemy.
+
+| ★ | Potência | Recarga | Alcance | Efeito |
+|---:|---:|---:|---:|---|
+| 1 | 55 | 3 s | 25 | Causa dano ao inimigo. |
+| 2 | 65 | 3 s | 25 | Causa dano ao inimigo. |
+| 3 | 75 | 3 s | 26 | Causa dano ao inimigo. |
+| 4 | 90 | 2 s | 27 | Causa dano ao inimigo. |
+| 5 | 105 | 2 s | 28 | Causa dano ao inimigo. |
+
+**Arremessar Shuriken** — Manual inicial; Físico / Impacto; alvo: enemy.
+
+| ★ | Potência | Recarga | Alcance | Efeito |
+|---:|---:|---:|---:|---|
+| 1 | 50 | 3 s | 30 | Projétil ninja. |
+| 2 | 60 | 3 s | 30 | Projétil ninja. 15% de chance de Ferido (1 PV/s por 3 s). |
+| 3 | 70 | 3 s | 31 | Projétil ninja. 25% de chance de Ferido (2 PV/s por 3 s). |
+| 4 | 85 | 3 s | 32 | Projétil ninja. 35% de chance de Ferido (2 PV/s por 4 s). |
+| 5 | 100 | 2 s | 34 | Projétil ninja. 50% de chance de Ferido (3 PV/s por 4 s). |
+
+**Campo de Força** — Manual inicial; Energia / Poder; alvo: ally.
+
+| ★ | Potência | Recarga | Alcance | Efeito |
+|---:|---:|---:|---:|---|
+| 1 | 35 | 22 s | 28 | Concede barreira de 35 PV. |
+| 2 | 45 | 21 s | 28 | Concede barreira de 45 PV. |
+| 3 | 55 | 20 s | 28 | Concede barreira de 55 PV. |
+| 4 | 65 | 19 s | 28 | Concede barreira de 65 PV. |
+| 5 | 80 | 18 s | 28 | Concede barreira de 80 PV. |
+
+**Telecinese** — Manual a desbloquear; Energia / Poder; alvo: enemy.
+
+| ★ | Potência | Recarga | Alcance | Efeito |
+|---:|---:|---:|---:|---|
+| 1 | 70 | 17 s | 30 | Dano, recuo de 5 unidades e atordoamento por 2 s. |
+| 2 | 85 | 16 s | 30 | Dano, recuo de 6 unidades e atordoamento por 2 s. |
+| 3 | 100 | 15 s | 30 | Dano, recuo de 8 unidades e atordoamento por 3 s. |
+| 4 | 115 | 14 s | 30 | Dano, recuo de 10 unidades e atordoamento por 3 s. |
+| 5 | 135 | 13 s | 30 | Dano, recuo de 12 unidades e atordoamento por 4 s. |
+
+**Rajada de Impacto** — Manual a desbloquear; Energia / Impacto; alvo: area.
+
+| ★ | Potência | Recarga | Alcance | Efeito |
+|---:|---:|---:|---:|---|
+| 1 | 80 | 25 s | 30 | Dano em área (raio 9). |
+| 2 | 95 | 24 s | 30 | Dano em área (raio 10). |
+| 3 | 110 | 23 s | 30 | Dano em área (raio 11). |
+| 4 | 130 | 22 s | 30 | Dano em área (raio 12). |
+| 5 | 150 | 21 s | 30 | Dano em área (raio 14). |
+
+
+### Cory
+
+**Chute Taekwondo** — Ataque Básico; Físico / Impacto; alvo: enemy.
+
+| ★ | Potência | Recarga | Alcance | Efeito |
+|---:|---:|---:|---:|---|
+| 1 | 60 | 3 s | 13 | Causa dano ao inimigo. |
+| 2 | 70 | 3 s | 13 | Causa dano ao inimigo. |
+| 3 | 85 | 3 s | 13 | Causa dano ao inimigo. |
+| 4 | 100 | 2 s | 13 | Causa dano ao inimigo. |
+| 5 | 115 | 2 s | 13 | Causa dano ao inimigo. |
+
+**Fuzilar** — Manual inicial; Energia / Impacto; alvo: enemy.
+
+| ★ | Potência | Recarga | Alcance | Efeito |
+|---:|---:|---:|---:|---|
+| 1 | 85 | 12 s | 23 | Causa dano ao inimigo. |
+| 2 | 100 | 12 s | 23 | Causa dano ao inimigo. |
+| 3 | 115 | 11 s | 24 | Causa dano ao inimigo. |
+| 4 | 135 | 10 s | 25 | Causa dano ao inimigo. |
+| 5 | 155 | 9 s | 27 | Causa dano ao inimigo. |
+
+**Teletransporte Remoto** — Manual inicial; Energia / Poder; alvo: enemy.
+
+| ★ | Potência | Recarga | Alcance | Efeito |
+|---:|---:|---:|---:|---|
+| 1 | 0 | 22 s | 24 | recuo 9 e atordoamento por 1 s. |
+| 2 | 0 | 21 s | 24 | recuo 11 e atordoamento por 2 s. |
+| 3 | 10 | 20 s | 24 | Dano e recuo 13 e atordoamento por 2 s. |
+| 4 | 20 | 19 s | 24 | Dano e recuo 15 e atordoamento por 3 s. |
+| 5 | 30 | 18 s | 24 | Dano e recuo 18 e atordoamento por 3 s. |
+
+**Resgate por Teletransporte** — Manual a desbloquear; Energia / Poder; alvo: ally.
+
+| ★ | Potência | Recarga | Alcance | Efeito |
+|---:|---:|---:|---:|---|
+| 1 | 20 | 25 s | 25 | Concede barreira de 20 PV. |
+| 2 | 28 | 24 s | 25 | Concede barreira de 28 PV. Remove estados negativos. |
+| 3 | 36 | 23 s | 25 | Concede barreira de 36 PV. Remove estados negativos. |
+| 4 | 44 | 22 s | 25 | Concede barreira de 44 PV. Remove estados negativos. |
+| 5 | 55 | 20 s | 25 | Concede barreira de 55 PV. Remove estados negativos. |
+
+
+### Matt
+
+**Corte de espada** — Ataque Básico; Físico / Impacto; alvo: enemy.
+
+| ★ | Potência | Recarga | Alcance | Efeito |
+|---:|---:|---:|---:|---|
+| 1 | 65 | 3 s | 13 | Causa dano ao inimigo. |
+| 2 | 75 | 3 s | 13 | Causa dano ao inimigo. |
+| 3 | 90 | 3 s | 13 | Causa dano ao inimigo. |
+| 4 | 105 | 2 s | 13 | Causa dano ao inimigo. |
+| 5 | 120 | 2 s | 13 | Causa dano ao inimigo. |
+
+**Katana do Tio** — Manual inicial; Físico / Impacto; alvo: enemy.
+
+| ★ | Potência | Recarga | Alcance | Efeito |
+|---:|---:|---:|---:|---|
+| 1 | 100 | 15 s | 14 | Corte preciso; +5 pontos percentuais de chance crítica. |
+| 2 | 115 | 14 s | 14 | Corte preciso; +8 pontos percentuais de chance crítica. |
+| 3 | 130 | 14 s | 14 | Corte preciso; +10 pontos percentuais de chance crítica. |
+| 4 | 150 | 13 s | 14 | Corte preciso; +12 pontos percentuais de chance crítica. |
+| 5 | 175 | 12 s | 14 | Corte preciso; +15 pontos percentuais de chance crítica. |
+
+**Aniquiladora de Trevas** — Manual inicial; Místico / Impacto; alvo: area.
+
+| ★ | Potência | Recarga | Alcance | Efeito |
+|---:|---:|---:|---:|---|
+| 1 | 55 | 24 s | 18 | Dano e lentidão por 3 s. Reduz o dano do alvo em 10%. Raio 8. |
+| 2 | 65 | 23 s | 18 | Dano e lentidão por 4 s. Reduz o dano do alvo em 15%. Raio 9. |
+| 3 | 80 | 22 s | 18 | Dano e lentidão por 5 s. Reduz o dano do alvo em 20%. Raio 10. |
+| 4 | 95 | 21 s | 18 | Dano e lentidão por 6 s. Reduz o dano do alvo em 25%. Raio 11. |
+| 5 | 110 | 20 s | 18 | Dano e lentidão por 7 s. Reduz o dano do alvo em 30%. Raio 12. |
+
+**Devoradora de Vida** — Manual a desbloquear; Místico / Impacto; alvo: enemy.
+
+| ★ | Potência | Recarga | Alcance | Efeito |
+|---:|---:|---:|---:|---|
+| 1 | 90 | 25 s | 14 | Cura 25% do dano efetivamente causado. |
+| 2 | 105 | 24 s | 14 | Cura 30% do dano efetivamente causado. |
+| 3 | 120 | 23 s | 14 | Cura 35% do dano efetivamente causado. |
+| 4 | 140 | 22 s | 14 | Cura 40% do dano efetivamente causado. |
+| 5 | 160 | 20 s | 14 | Cura 50% do dano efetivamente causado. |
+
+**Katana do Drake** — Manual a desbloquear; Místico / Impacto; alvo: enemy.
+
+| ★ | Potência | Recarga | Alcance | Efeito |
+|---:|---:|---:|---:|---|
+| 1 | 90 | 22 s | 14 | Dano; ignora 15% da defesa da categoria. |
+| 2 | 105 | 21 s | 14 | Dano; ignora 20% da defesa da categoria. |
+| 3 | 120 | 20 s | 14 | Dano; ignora 25% da defesa da categoria. |
+| 4 | 140 | 19 s | 14 | Dano; ignora 30% da defesa da categoria. |
+| 5 | 165 | 18 s | 14 | Dano; ignora 40% da defesa da categoria. |
+
+
+### James
+
+**Palma do vento** — Ataque Básico; Energia / Impacto; alvo: enemy.
+
+| ★ | Potência | Recarga | Alcance | Efeito |
+|---:|---:|---:|---:|---|
+| 1 | 60 | 3 s | 17 | Causa dano ao inimigo. |
+| 2 | 70 | 3 s | 17 | Causa dano ao inimigo. |
+| 3 | 80 | 3 s | 18 | Causa dano ao inimigo. |
+| 4 | 95 | 2 s | 19 | Causa dano ao inimigo. |
+| 5 | 110 | 2 s | 20 | Causa dano ao inimigo. |
+
+**Cisalhamento do Ar** — Manual inicial; Energia / Poder; alvo: area.
+
+| ★ | Potência | Recarga | Alcance | Efeito |
+|---:|---:|---:|---:|---|
+| 1 | 75 | 19 s | 30 | Dano em área (raio 9). |
+| 2 | 90 | 18 s | 30 | Dano em área (raio 10). |
+| 3 | 105 | 17 s | 30 | Dano em área (raio 11). |
+| 4 | 125 | 16 s | 30 | Dano em área (raio 12). |
+| 5 | 145 | 15 s | 30 | Dano em área (raio 14). |
+
+**Cura Yin-Yang** — Manual inicial; Energia / Poder; alvo: ally.
+
+| ★ | Potência | Recarga | Alcance | Efeito |
+|---:|---:|---:|---:|---|
+| 1 | 26 | 24 s | 29 | Recupera 26 PV. |
+| 2 | 34 | 23 s | 29 | Recupera 34 PV. |
+| 3 | 42 | 22 s | 29 | Recupera 42 PV. |
+| 4 | 52 | 21 s | 29 | Recupera 52 PV. |
+| 5 | 65 | 20 s | 29 | Recupera 65 PV. |
+
+**Aura Furacão** — Manual a desbloquear; Energia / Poder; alvo: self.
+
+| ★ | Potência | Recarga | Alcance | Efeito |
+|---:|---:|---:|---:|---|
+| 1 | 60 | 28 s | 0 | Dano em área, recuo 4, atordoamento 2 s e barreira de 20 PV. Raio 12. |
+| 2 | 70 | 27 s | 0 | Dano em área, recuo 5, atordoamento 2 s e barreira de 26 PV. Raio 13. |
+| 3 | 80 | 26 s | 0 | Dano em área, recuo 6, atordoamento 3 s e barreira de 32 PV. Raio 14. |
+| 4 | 95 | 25 s | 0 | Dano em área, recuo 7, atordoamento 3 s e barreira de 40 PV. Raio 15. |
+| 5 | 110 | 24 s | 0 | Dano em área, recuo 8, atordoamento 4 s e barreira de 50 PV. Raio 17. |
+
+## Zangões e DRAGO
+
+A campanha preserva cinco ondas, rotas e limite de bloqueio. Zangões de níveis 2–12 com valores de atributos menores que os heróis salvo elites/chefe. Chicote: 30% de Paralisia por 3 s; canhão do suit: 25% de Confusão por 5 s, quando há dano de PV. Elite tem blindagem adaptativa; chefe mantém autorreparo e resistência ao controle. Não são classificações canônicas de todos os Zangões.
+
+Protocolo drago-gakko-2 e suíte gakko-bench-v2 inalterados. Cada release é arquivada separadamente com 800 partidas (8 políticas × 100 sementes). A observação 2.2.0 é adicionada ao manifesto; dados reais, sintéticos e QA separados. Valores-base das políticas do laboratório fixos: os agentes continuam usando as tabelas de 1★ para estimar prioridades, mas a execução valida e usa a estrela atual no motor.
+
+Regenerar index.html e frost.html com python game/build_html.py, executar npm test, node tests/version-guard.js e npm run benchmark.

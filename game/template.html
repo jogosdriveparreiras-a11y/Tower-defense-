@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-br">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="frostguard-version" content="2.1.0">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="frostguard-version" content="2.2.0">
 <title>Gakko Chikara TD</title>
 <style>
 :root{color-scheme:dark;--bg:#0a121b;--card:#142531;--line:#2e4755;--text:#ebf5f8;--muted:#a4bfca;--gold:#eec786;--border:#2e4755;--teal:#57e1c6}
@@ -17,11 +17,13 @@
 #effects{position:absolute;inset:0;pointer-events:none;z-index:7;overflow:hidden}.combat-pop{position:absolute;transform:translate(-50%,-50%);font-size:17px;color:#ffeddf;line-height:1;font-weight:900;white-space:nowrap;text-shadow:0 1px 2px #000,1px 0 #000,-1px 0 #000;animation:damageup .82s ease-out forwards}.combat-pop.effective{color:#ffe36b}.combat-pop.resisted{color:#c3dbff}.combat-pop.critical{font-size:21px}.combat-pop.status-pop{color:#a4ffd7;font-size:12px}.impact-fx{position:absolute;width:38px;height:38px;transform:translate(-50%,-50%);border:3px solid #ffdead;border-radius:50%;box-shadow:0 0 12px #ffecbc;animation:impactfx .45s ease-out forwards}.impact-fx.slash{border:solid 5px transparent;border-top-color:#fff7d4;border-left-color:#f8bd66;transform:translate(-50%,-50%) rotate(-35deg);box-shadow:none;animation:slashfx .45s ease-out forwards}.impact-fx.energy{border-color:#6df8ff;box-shadow:0 0 12px #4ccfff}.impact-fx.mystic{border-color:#e1a1ff;box-shadow:0 0 12px #d877ff}.attack-hop{animation:attackhop .42s ease-out!important}
 @keyframes attackhop{0%,100%{transform:translateY(0)}35%{transform:translateY(-12px) scale(1.12)}}@keyframes damageup{0%{opacity:1;transform:translate(-50%,-100%) scale(1.15)}100%{opacity:0;transform:translate(-50%,-260%) scale(.9)}}@keyframes impactfx{0%{opacity:1;transform:translate(-50%,-50%) scale(.4)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.45)}}@keyframes slashfx{0%{opacity:1;transform:translate(-50%,-50%) rotate(-90deg) scale(.7)}100%{opacity:0;transform:translate(-50%,-50%) rotate(125deg) scale(1.45)}}
 @media(max-width:760px){#hero-panel{width:calc(100vw - 16px);right:8px;bottom:max(7px,env(safe-area-inset-bottom));padding:6px}.dock-main{grid-template-columns:minmax(0,1fr) 79px;gap:5px}.dock-portrait{width:79px}.dock-main .skill{flex-basis:58px;min-height:66px}.dock-main .skill .icon{width:30px;height:30px;font-size:16px}.dock-main .skill small,.dock-main .skill .count{font-size:9px}.dock-header b{font-size:14px}.dock-passive{font-size:10px}.slot.unit{width:50px;height:50px}.enemy,.enemy.ranged{width:35px;height:35px}.enemy.boss{width:46px;height:46px}.combat-pop{font-size:13px}.combat-pop.critical{font-size:16px}.combat-pop.status-pop{font-size:10px}.impact-fx{width:29px;height:29px}#hero-panel.visible~*{padding-bottom:0}.layout:has(#hero-panel.visible){padding-bottom:174px}}
+
+.stars{color:#ffdc85;font-size:11px;white-space:nowrap}.category-pill{display:inline-block;color:#c3dadd;border:1px solid #54717b;border-radius:4px;padding:1px 5px;font-size:11px}.skill-meta{font-size:12px;color:var(--muted);margin:5px 0 8px}.rank-scroll{overflow:auto;max-width:100%;border:1px solid #34515e;border-radius:8px}.rank-table{border-collapse:collapse;width:100%;font-size:12px;min-width:440px}.rank-table td,.rank-table th{padding:6px;border-bottom:1px solid #29424f;vertical-align:top}.rank-table th{background:#213b45;font-size:11px}.rank-table td small{display:block;white-space:nowrap}.rank-table .current-rank{background:#225547}.rank-table tr:last-child td{border-bottom:0}.hindered .sprite{filter:grayscale(.65);opacity:.75}.sheet-skill{padding:12px 0}
 </style>
 <script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
 </head>
 <body>
-<header><div><h1>GAKKO CHIKARA <span style="color:var(--teal)">TD</span></h1><small>Defesa tática · 2.1.0</small></div><div class="hud"><div class="stat life"><b id="life">20</b><small>VIDAS</small></div><div class="stat"><b id="wave">1/5</b><small>ONDA</small></div><div class="stat"><b id="clock">00:00</b><small>TEMPO</small></div><div class="stat deploy"><b id="deploy-time">Livre</b><small>IMPLANTAÇÃO</small></div></div></header>
+<header><div><h1>GAKKO CHIKARA <span style="color:var(--teal)">TD</span></h1><small>Defesa tática · 2.2.0</small></div><div class="hud"><div class="stat life"><b id="life">20</b><small>VIDAS</small></div><div class="stat"><b id="wave">1/5</b><small>ONDA</small></div><div class="stat"><b id="clock">00:00</b><small>TEMPO</small></div><div class="stat deploy"><b id="deploy-time">Livre</b><small>IMPLANTAÇÃO</small></div></div></header>
 <main>
 <nav class="tabs"><button data-tab="tab-mapa" class="active">Combate</button><button data-tab="tab-herois">Elenco</button><button data-tab="tab-drago">Balanceamento</button><button data-tab="tab-config">Config</button></nav>
 <section id="tab-mapa" class="tab-panel active">
@@ -40,6 +42,6 @@
 <div class="modal" id="end-modal" role="dialog" aria-modal="true"><div class="modal-content"><h2 id="end-title"></h2><p id="end-result"></p><button id="end-restart">Nova partida</button> <button id="end-balance">Balanceamento</button></div></div>
 <div id="loading">Carregando motor do Gakko Chikara TD…</div>
 <script type="text/python" id="game-engine">__ENGINE__</script>
-<script type="module" src="./drago-client.js?v=2.1.0"></script>
-<script src="./game/ui.js?v=2.1.0"></script>
+<script type="module" src="./drago-client.js?v=2.2.0"></script>
+<script src="./game/ui.js?v=2.2.0"></script>
 </body></html>

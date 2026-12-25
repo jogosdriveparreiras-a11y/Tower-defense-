@@ -34,3 +34,9 @@ O motor foi substituído, com implantação escalonada (30 ticks, um tick por se
 
 ## Gakko 2.1.0
 A escala de PV/atributos e níveis, dano tipado, passivas, heróis, inimigos e coordenadas foram modificados; as equações e proxies do protocolo drago-gakko-2 e a suíte gakko-bench-v2 permanecem fixos. As mesmas sementes/políticas avaliam as regras efetivamente publicadas. Ataques básicos automáticos não contam como casts manuais. Shuriken pode ser manual (Tenma); o validador admite esta nova manobra na nova versão sem alterar o histórico anterior. Não interpretar a diferença entre duas releases como efeito causal isolado de um parâmetro.
+
+## Gakko 2.2.0
+
+Sem alteração do protocolo drago-gakko-2, da função experimental de vantagem/traço ou da suíte gakko-bench-v2. Alterações nas regras: tipo independente da categoria de dano; 500 pontos base por herói, níveis 5–12 sem crescimento permanente dos atributos; estrelas independentes de manobras; oito passivas e novas técnicas adaptadas do RPG. A disponibilidade usa PV máximos efetivos da mesma forma que o motor, inclusive bônus temporário de Proteção. A whitelist de manobras aceita voodoo, cannon e drake na 2.2.0, não nas versões anteriores. O build exige histórico e arquiva bruto e resumo do novo torneio antes da publicação.
+
+Resultado local da suíte completa (sementes 1–100): 668 vitórias, 132 derrotas, 0 censuradas (83,5%). Vitórias por agente: básico 0/100, aleatório 98/100, dano direto 73/100, proteção/recuperação 100/100, controle 100/100, mobilidade 99/100, equilíbrio tático 98/100, antecipação 100/100. Dados sintéticos, não inferência sobre habilidade de jogadores humanos.

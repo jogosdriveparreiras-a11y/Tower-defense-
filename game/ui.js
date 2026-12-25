@@ -50,7 +50,7 @@ function drawUnits(){
   const old=new Map([...$("units").children].map(e=>[e.dataset.slot,e]));
   for(let slot of state.slots){
     const h=getHero(slot.hero);let b=old.get(slot.id);if(!b){b=document.createElement("button");b.dataset.slot=slot.id;$("units").append(b)}
-    b.style.cssText=position(slot)+(h?";--hero-color:"+h.color:"");b.className="slot "+(h?"unit":"free")+(["S7","S8"].includes(slot.id)?" added-pad":"")+(h&&h.immune_remaining?" immune":"")+(h&&h.id===selected?" selected":"")+(h&&jumps.get(h.id)>performance.now()?" jump":"")+(target&&h&&valid(h)?" valid":"")+(!h&&deploy?" deployselect":"");
+    b.style.cssText=position(slot)+(h?";--hero-color:"+h.color:"");b.className="slot "+(h?"unit":"free")+(["S7","S8"].includes(slot.id)?" added-pad":"")+(h&&h.disabled?" hindered":"")+(h&&h.id===selected?" selected":"")+(h&&jumps.get(h.id)>performance.now()?" jump":"")+(target&&h&&valid(h)?" valid":"")+(!h&&deploy?" deployselect":"");
     b.setAttribute("aria-label",h?h.name+" em "+slot.id:slot.id+" vazio");
     const html=h?pic(h,"sprite")+'<span class="hero-hp"><span style="width:'+100*h.hp/h.hp_max+'%"></span></span>'+(h.ready?'<span class="ready-dot" title="Manobra disponível"></span>':'')+'<span class="unit-tag">'+esc(h.name)+' · '+h.blocked+'/4</span>':slot.id;
     if(b.innerHTML!==html)b.innerHTML=html;
@@ -98,14 +98,14 @@ function roster(){
 }
 function skillHTML(h,m,auto=false){
   const pct=Math.max(0,100*(1-m.remaining/m.cd)),cls=auto?"automatic":m.available?"ready":m.remaining?"cool":"locked";
-  const tip=auto?"Ataque Básico automático":m.desc;
-  return '<button class="skill '+cls+" "+typeClass(m.type)+(target?.move===m.id?" active":"")+'" '+(auto?'disabled aria-label="Ataque Básico '+esc(m.name)+'"':'data-move="'+m.id+'" '+(m.available?"":"disabled"))+' title="'+esc(tip+' · '+m.type+' · '+m.cd+' s')+'"><span class="icon" style="--pct:'+pct+'%"><span class="symbol">'+m.icon+'</span></span><small>'+esc(m.name)+'</small><span class="count">'+(auto?"Ataque Básico":m.available?"Pronta":h.immune_remaining?"Premonição":m.remaining+" s")+'</span></button>'
+  const tip=(auto?"Ataque Básico automático · ":"")+m.desc;
+  return '<button class="skill '+cls+" "+typeClass(m.type)+(target?.move===m.id?" active":"")+'" '+(auto?'disabled aria-label="Ataque Básico '+esc(m.name)+'"':'data-move="'+m.id+'" '+(m.available?"":"disabled"))+' title="'+esc(tip+' · '+m.type+' / '+m.category+' · Potência '+m.power+' · '+m.cd+' s · Alcance '+m.range)+'"><span class="icon" style="--pct:'+pct+'%"><span class="symbol">'+m.icon+'</span></span><small>'+esc(m.name)+'</small><span class="stars">'+ '★'.repeat(m.level)+'</span><span class="count">'+(auto?"Ataque Básico":m.available?"Pronta":h.disabled?"Impedida":m.remaining+" s")+'</span></button>'
 }
 function heroPanel(){
   let h=getHero(selected),panel=$("hero-panel");panel.classList.toggle("visible",!!h);
   if(!h){panel.innerHTML="";return}
   const hp=Math.ceil(h.hp),pct=100*hp/h.hp_max,xp=Math.min(100,100*h.xp/h.next);
-  panel.innerHTML='<div class="dock-main"><div class="dock-actions"><div class="dock-header"><b>'+esc(h.name)+'</b>'+typeBadge(h.type)+'<small>Nv. '+h.level+'</small><button class="dock-close" aria-label="Fechar painel" data-close-dock>×</button></div><div class="dock-stats"><small>PV '+hp+'/'+h.hp_max+(h.shield?" · Barreira "+Math.round(h.shield):"")+'</small><div class="bar"><span style="width:'+pct+'%"></span></div></div><div class="skills">'+skillHTML(h,h.basic,true)+h.moves.map(m=>skillHTML(h,m)).join("")+h.skills.filter(id=>!h.moves.some(m=>m.id===id)).map(id=>'<button class="skill locked '+typeClass(state.skills[id].type)+'" disabled title="Desbloquear por carta"><span class="icon" style="--pct:0%"><span class="symbol">'+state.skills[id].icon+'</span></span><small>'+esc(state.skills[id].name)+'</small><span class="count">Bloqueada</span></button>').join("")+'</div><div class="dock-passive"><b>'+esc(h.passive_name)+'</b> · '+(h.immune_remaining?'Invulnerável '+h.immune_remaining+' s':h.passive_remaining?'Recarga '+h.passive_remaining+' s':'Ativo / pronto')+'</div></div><button class="portrait-btn dock-portrait" data-sheet="'+h.id+'" aria-label="Abrir ficha de '+h.name+'">'+pic(h)+'<span>Ficha</span></button></div><p class="quip" id="quote">'+esc(lastQuote||"Selecione uma manobra disponível.")+'</p>';
+  panel.innerHTML='<div class="dock-main"><div class="dock-actions"><div class="dock-header"><b>'+esc(h.name)+'</b>'+typeBadge(h.type)+'<small>Nv. '+h.level+'</small><button class="dock-close" aria-label="Fechar painel" data-close-dock>×</button></div><div class="dock-stats"><small>PV '+hp+'/'+h.hp_max+(h.shield?" · Barreira "+Math.round(h.shield):"")+'</small><div class="bar"><span style="width:'+pct+'%"></span></div></div><div class="skills">'+skillHTML(h,h.basic,true)+h.moves.map(m=>skillHTML(h,m)).join("")+h.skills.filter(id=>!h.moves.some(m=>m.id===id)).map(id=>'<button class="skill locked '+typeClass(state.skills[id].type)+'" disabled title="Desbloquear por carta"><span class="icon" style="--pct:0%"><span class="symbol">'+state.skills[id].icon+'</span></span><small>'+esc(state.skills[id].name)+'</small><span class="count">Bloqueada</span></button>').join("")+'</div><div class="dock-passive"><b>'+esc(h.passive_name)+'</b> · '+esc(h.passive_status)+(Object.keys(h.negative).length?' · '+Object.entries(h.negative).map(([k,t])=>esc(k)+' '+Math.max(0,t-state.tick)+' s').join(', '):'')+'</div></div><button class="portrait-btn dock-portrait" data-sheet="'+h.id+'" aria-label="Abrir ficha de '+h.name+'">'+pic(h)+'<span>Ficha</span></button></div><p class="quip" id="quote">'+esc(lastQuote||"Selecione uma manobra disponível.")+'</p>';
 }
 function instruction(msg){
   MAP.classList.toggle("targeting",!!target);$("cancel-target").hidden=!target&&!deploy;
@@ -114,11 +114,22 @@ function instruction(msg){
   if(deploy){$("instruction").innerHTML='<strong>'+esc(getHero(deploy).name)+'</strong> · toque em um slot livre.';return}
   $("instruction").innerHTML=state.estado==="PREP"?'<strong>Escolha um herói</strong> e toque em um slot para começar.':state.deploy_wait?'Próxima implantação em <strong>'+state.deploy_wait+' s</strong>. Selecione um herói em combate.':'<strong>Implantação livre.</strong> Escolha um personagem ou use manobras.';
 }
+const targetLabel=t=>({enemy:"inimigo",ally:"aliado (inclui si)",self:"si",area:"área"}[t]||t);
+function rankEffect(r){
+  return esc(r.desc)+(r.radius&&!r.desc.includes("raio")?" · Raio "+r.radius:"");
+}
 function sheetRender(){
   const h=getHero(sheet);if(!h)return;
-  const mk=(m,label)=>'<div class="sheet-skill"><b>'+m.icon+' '+esc(m.name)+' · '+label+'</b> '+typeBadge(m.type)+'<br>'+esc(m.desc)+'<br><small>Alvo: '+({enemy:"inimigo",ally:"aliado (inclui si)",self:"si",area:"área"}[m.target])+' · Recarga: '+m.cd+' s · Alcance: '+m.range+' · '+(["heal","shield","buff"].includes(m.kind)?"Valor base":"Potência base")+': '+m.power+(m.radius?" · Raio: "+m.radius:"")+(m.duration?" · Duração: "+m.duration+" s":"")+'</small></div>';
-  const details=mk(h.basic,"Ataque Básico automático · Nv. "+h.basic.level)+h.moves.map(m=>mk(m,"Manual · Nv. "+m.level)).join("")+h.skills.filter(id=>!h.moves.some(m=>m.id===id)).map(id=>mk({...state.skills[id],cd:Math.max(1,Math.ceil(state.skills[id].cd*100/h.speed))},"Bloqueada")).join("");
-  $("sheet").innerHTML='<div class="selected-card"><div>'+pic(h)+'</div><div><h2>'+h.name+'</h2><div class="role">'+h.role+' · Nv. '+h.level+' '+typeBadge(h.type)+'</div><p><b>Postura: '+h.posture+'</b><br>'+esc(h.posture_desc)+'</p></div></div><div class="sheet-stats">'+[["PV",Math.ceil(h.hp)+"/"+h.hp_max],["Nível",h.level],["Impacto",h.impact],["Armadura",h.armor],["Poder",h.power],["Escudo",h.ward],["Velocidade",h.speed],["EXP",h.xp+"/"+h.next],["Bloqueio",h.blocked+"/4"],["Barreira temporária",h.shield],["Retorno",h.slot?"Em campo":h.deploy_wait+" s"]].map(([k,v])=>'<div><b>'+v+'</b><small>'+k+'</small></div>').join("")+'</div><h3>Aprimoramento · '+esc(h.passive_name)+'</h3><p>'+esc(h.passive_desc)+'</p><h3>Manobras</h3>'+details+'<h3>Evolução</h3><p class="notice">Nv. 5–9: ao subir ganha +5 PV, +2 Impacto e Poder, +1 Armadura e Escudo, +3 Velocidade, além da carta. Aprimorar uma manobra aumenta a potência em 24% por grau. Recarga = teto(recarga base × 100 / Velocidade).</p><p class="notice">Físico vence Místico, Místico vence Energia, Energia vence Físico. Tipo igual ao atacante: ×1,25. Eficácia: ×1,5 ou ×0,5. Ataque Físico usa Impacto/Armadura; outros usam Poder/Escudo.</p>'
+  const speed=h.effective_stats.speed,stats=h.base_stats;
+  const mk=(id,level,auto=false)=>{
+    const m=state.skills[id];
+    const rows=m.ranks.map((r,i)=>'<tr class="'+(level===i+1?"current-rank":"")+'"><td class="stars">'+(i+1)+'★'+(level===i+1?' · atual':'')+'</td><td>'+r.power+'</td><td>'+r.cd+' s <small>→ '+Math.max(1,Math.ceil(r.cd*100/speed))+' s</small></td><td>'+r.range+'</td><td>'+rankEffect(r)+'</td></tr>').join("");
+    return '<div class="sheet-skill"><b>'+m.icon+' '+esc(m.name)+'</b> '+typeBadge(m.type)+' <span class="category-pill">'+esc(m.category)+'</span><p class="skill-meta">'+(auto?"Ataque Básico automático":level?"Manual":"Manual · bloqueada")+' · '+(level?level+'★':'0★')+' · Alvo: '+targetLabel(m.target)+'</p><div class="rank-scroll"><table class="rank-table"><thead><tr><th>Estrela</th><th>Potência</th><th>Recarga base → real</th><th>Alcance</th><th>Efeito especial</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>';
+  };
+  const details=mk(h.basic.id,h.basic.level,true)+h.skills.map(id=>mk(id,h.moves.find(m=>m.id===id)?.level||0)).join("");
+  const total=Object.values(stats).reduce((a,b)=>a+b,0),val=(k)=>stats[k]===h.effective_stats[k]?stats[k]:stats[k]+' → '+h.effective_stats[k];
+  const data=[["PV",Math.ceil(h.hp)+"/"+h.hp_max],["Nível",h.level],["Impacto",val("impact")],["Armadura",val("armor")],["Poder",val("power")],["Escudo",val("ward")],["Velocidade",val("speed")],["Pontos base",total],["EXP",h.level>=12?"MAX":h.xp+"/"+h.next],["Bloqueio",h.blocked+"/4"],["Barreira",h.shield],["Retorno",h.slot?"Em campo":h.deploy_wait+" s"]];
+  $("sheet").innerHTML='<div class="selected-card"><div>'+pic(h)+'</div><div><h2>'+h.name+'</h2><div class="role">'+h.role+' · Nv. '+h.level+' '+typeBadge(h.type)+'</div><p><b>Postura: '+h.posture+'</b><br>'+esc(h.posture_desc)+'</p></div></div><div class="sheet-stats">'+data.map(([k,v])=>'<div><b>'+v+'</b><small>'+k+'</small></div>').join("")+'</div><p class="notice">PV base: '+stats.hp+'. Os seis atributos base somam '+total+' e não crescem com o nível.</p><h3>Aprimoramento · '+esc(h.passive_name)+'</h3><p>'+esc(h.passive_desc)+'</p><p class="notice">'+esc(h.passive_status)+'</p><h3>Manobras</h3><p class="notice">Potência 0 = sem dano; cura, barreira e bônus usam a potência como valor de suporte. Alcance em unidades do mapa. Recarga real = teto(base × 100 / Velocidade); a recarga em andamento não muda.</p>'+details+'<h3>Evolução</h3><p class="notice">Nv. 5–12. Cada nível dá uma carta para desbloquear uma manobra em 1★ ou avançar uma manobra até 5★. O nível e a potência influenciam o dano; atributos base permanecem fixos. Escolhas de evolução são individuais.</p><p class="notice">Tipo: Físico vence Místico, Místico vence Energia, Energia vence Físico. Afinidade ×1,25; eficácia ×1,5 ou ×0,5. Categoria: Impacto usa Impacto/Armadura; Poder usa Poder/Escudo, independentemente do tipo.</p>';
 }
 function showSheet(id){sheet=id;target=null;sheetRender();$("sheet-modal").classList.add("open")}
 function drafts(){
@@ -126,10 +137,9 @@ function drafts(){
   if(!active)return;
   const h=getHero(state.draft_hero);$("draft-title").textContent=h.name+" · Postura "+h.posture;
   $("draft-cards").innerHTML=state.draft.map((c,i)=>{
-    let s=state.skills[c.man_id],title=s?s.name:c.man_id==="power"?"Aumento de ataque":"Vitalidade";
-    let desc=s?s.desc:c.man_id==="power"?"+5 Impacto e Poder adicionais":"+12 PV máximos, cura 12 PV e +2 Armadura/Escudo";
-    if(s&&c.kind==="melhoria")desc="+24% potência por nível; +1 s nos efeitos de duração.";
-    return '<button class="draft-card" data-card="'+i+'"><small>'+(c.kind==="nova"?"NOVA MANOBRA":"APRIMORAMENTO")+'</small><b>'+(s?.icon||"✦")+' '+esc(title)+'</b><p>'+esc(desc)+'</p></button>'
+    const m=state.skills[c.man_id],current=c.man_id===h.basic.id?h.basic.level:h.moves.find(m=>m.id===c.man_id)?.level||0;
+    const star=c.kind==="nova"?1:current+1,r=m.ranks[star-1];
+    return '<button class="draft-card" data-card="'+i+'"><small>'+(c.kind==="nova"?"NOVA MANOBRA":"APRIMORAMENTO")+' · '+star+'★</small><b>'+m.icon+' '+esc(m.name)+'</b>'+typeBadge(m.type)+' <span class="category-pill">'+esc(m.category)+'</span><p>Potência '+r.power+' · Recarga '+Math.max(1,Math.ceil(r.cd*100/h.effective_stats.speed))+' s · Alcance '+r.range+' · Alvo: '+targetLabel(r.target)+'</p><p>'+rankEffect(r)+'</p></button>'
   }).join("")
 }
 function readyEvents(){

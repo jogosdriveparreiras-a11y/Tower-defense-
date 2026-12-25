@@ -1,6 +1,6 @@
-import { API_URL,CURRENT_RELEASE,RELEASES } from "./lib/drago-version.js?v=2.1.0";
-import { sanitizeRecord } from "./lib/drago-record.js?v=2.1.0";
-import { summarizeVersions } from "./lib/drago-metrics.js?v=2.1.0";
+import { API_URL,CURRENT_RELEASE,RELEASES } from "./lib/drago-version.js?v=2.2.0";
+import { sanitizeRecord } from "./lib/drago-record.js?v=2.2.0";
+import { summarizeVersions } from "./lib/drago-metrics.js?v=2.2.0";
 const PREFIX="frostguard:drago:run:";
 const root=document.getElementById("drago-dashboard"),status=document.getElementById("drago-status");
 const source=new URLSearchParams(location.search).get("dragoqa")==="1"?"qa":"human";

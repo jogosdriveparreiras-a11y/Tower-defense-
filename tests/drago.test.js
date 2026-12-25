@@ -83,3 +83,15 @@ test("resource suite validates initiative samples and individual counters",()=>{
   assert.throws(()=>sanitizeRecord({...a,tactics:{...tactics,ammo_spent:41}}));
   assert.throws(()=>sanitizeRecord({...a,version:"3.2.0"}));
 });
+test("stress suite accepts breath and fractional initiative while preserving v5",()=>{
+  const v=RELEASES.find(r=>r.version==="3.4.0");
+  const tactics=Object.fromEntries(["generated","posture","spent_basic","spent_manual","spent_deploy","spent_withdraw","hero_interrupts","enemy_interrupts","fizzles","deaths","withdrawals","trap_triggers","ammo_spent","shin_spent","magic_spent","magic_restored","ritual_taps","strain_damage","feedback_damage","swords_lost","swords_recovered","status_applied","initiative_wasted","breath_taps","breath_shin","strain_events","max_stress"].map(k=>[k,0]));
+  tactics.spent_manual=1.5;tactics.breath_shin=12;tactics.breath_taps=4;tactics.max_stress=2;tactics.strain_events=1;
+  const a=record([0,.2],"success",{version:v.version,protocol:v.protocol,id:"abcd1234-1234-1234-1234-123456789abc",revision:1,seed:42,
+    elapsedSeconds:1,waves:[{wave:1,tick:0,formation:Array.from({length:8},(_,i)=>({slot:"S"+(i+1),hero:i===0?"james":null})),policies:{james:[["breath",2,"self"]]}}],
+    choices:[],offers:[],actions:[],casts:[[0,"james","breath","james"]],tactics,defeatReason:"",initiativeTrace:[[0,0,1],[1,0.5,1]]});
+  assert.equal(sanitizeRecord(a).tactics.breath_shin,12);
+  assert.equal(sanitizeRecord(a).tactics.spent_manual,1.5);
+  assert.throws(()=>sanitizeRecord({...a,version:"3.3.0"}));
+  assert.throws(()=>sanitizeRecord({...a,tactics:{...tactics,max_stress:2.5}}));
+});

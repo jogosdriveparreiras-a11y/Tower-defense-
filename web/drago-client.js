@@ -1,6 +1,6 @@
-import { CURRENT_RELEASE,RELEASES } from "./lib/drago-version.js?v=3.3.0";
-import { sanitizeRecord } from "./lib/drago-record.js?v=3.3.0";
-import { summarizeVersions } from "./lib/drago-metrics.js?v=3.3.0";
+import { CURRENT_RELEASE,RELEASES } from "./lib/drago-version.js?v=3.4.0";
+import { sanitizeRecord } from "./lib/drago-record.js?v=3.4.0";
+import { summarizeVersions } from "./lib/drago-metrics.js?v=3.4.0";
 const API_URL=new URL("/api/drago",location.href).href;
 const PREFIX="frostguard:drago:run:";
 const root=document.getElementById("drago-dashboard"),status=document.getElementById("drago-status");
@@ -145,7 +145,7 @@ function render(data){
         value.style.cssText="padding:6px;border-bottom:1px solid var(--border);min-width:100px";
       }
     }
-    element("p","Compare apenas colunas do mesmo protocolo e da mesma suíte. A versão 3.3.0 usa políticas de recursos individuais; 3.2.0 usa políticas de Iniciativa; 3.1.0 usa tempo contínuo; FrostGuard pertence a outra suíte. Diferenças entre suítes não isolam o efeito das regras.",wrap);
+    element("p","Compare apenas colunas do mesmo protocolo e da mesma suíte. A versão 3.4.0 inclui custo por estrela, Fôlego e estresse cumulativo; 3.3.0 usa políticas de recursos individuais; 3.2.0 usa políticas de Iniciativa; 3.1.0 usa tempo contínuo; FrostGuard pertence a outra suíte. Diferenças entre suítes não isolam o efeito das regras.",wrap);
   }
   for(const v of [...data.versions].reverse()){
     const panel=element("section",undefined,root);panel.className="hero-card";
@@ -165,6 +165,10 @@ function render(data){
     if(v.tactics?.ammo_spent!==undefined){
       const t=v.tactics;
       element("p","Recursos por run · Balas "+fmt(t.ammo_spent)+" · Shin "+fmt(t.shin_spent)+" · Magia "+fmt(t.magic_spent)+" · Magia recuperada "+fmt(t.magic_restored)+" · Sobrecarga PV "+fmt(t.strain_damage)+" · Retorno de barreira PV "+fmt(t.feedback_damage)+" · Espadas perdidas/recuperadas "+fmt(t.swords_lost)+"/"+fmt(t.swords_recovered)+" · I desperdiçada no teto "+fmt(t.initiative_wasted),panel);
+    }
+    if(v.tactics?.breath_shin!==undefined){
+      const t=v.tactics;
+      element("p","Fôlego por run · Shin restaurado "+fmt(t.breath_shin)+" · Toques "+fmt(t.breath_taps)+" · Repetições com estresse "+fmt(t.strain_events)+" · Pico médio de estresse "+fmt(t.max_stress),panel);
     }
     if(v.byAgent){
       element("p","Políticas fixas · "+v.seedCount+" sementes idênticas por política · "+v.suite,panel);

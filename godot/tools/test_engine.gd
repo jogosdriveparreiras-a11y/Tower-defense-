@@ -180,6 +180,68 @@ func _initialize():
 	var c_hp=c.hp
 	res.apply_strain(c)
 	assert(c.hp<c_hp and res.tactics.strain_damage>0)
+	# Exact cost progression for every hero skill; no distinction between basic/manual.
+	for hero in D.HEROES.values():
+		for mid in [hero.basic_id]+hero.skills:
+			for rank in range(1,6):
+				assert(is_equal_approx(E.rank_skill(D.SKILLS[mid],rank).cost,D.SKILLS[mid].cost+0.5*(rank-1)))
+	var stress=E.new(55)
+	var cory=stress.heroes.cory
+	var yuina=stress.heroes.yuina
+	var pv=cory.hp
+	stress.apply_strain(cory)
+	assert(cory.strain_level==1 and cory.strain_until==8 and cory.hp==pv)
+	stress.elapsed=7.9
+	stress.apply_strain(cory)
+	assert(cory.strain_level==2 and is_equal_approx(cory.strain_until,16.9) and cory.hp==pv-ceili(pv*0.02))
+	stress.apply_strain(cory)
+	assert(cory.strain_level==3 and is_equal_approx(cory.strain_until,17.9) and cory.hp==pv-ceili(pv*0.02)-ceili(pv*0.04))
+	assert(yuina.strain_level==0)
+	stress.apply_strain(yuina)
+	assert(yuina.strain_level==1 and yuina.hp==yuina.hp_max)
+	stress.elapsed=17.9
+	var pv2=cory.hp
+	stress.apply_strain(cory)
+	assert(cory.strain_level==1 and cory.hp==pv2 and is_equal_approx(cory.strain_until,25.9))
+	assert(stress.tactics.strain_events==2 and stress.tactics.max_stress==3)
+	# Equal total Fôlego output with and without taps, separate from passive regen.
+	var durations=[]
+	for accelerated in [false,true]:
+		var breath=E.new(15)
+		assert(breath.place_hero("S4","james"))
+		breath.initiative=100
+		breath.pending=[]
+		breath.enemies=[]
+		breath.hold_basics=true
+		var ja=breath.heroes.james
+		ja.shin=0
+		assert(ja.moves.any(func(m):return m.id=="breath"))
+		assert(breath.cast("james","breath","james"))
+		assert(is_equal_approx(breath.initiative,99))
+		breath.advance(0.4)
+		assert(ja.channel.get("mode","")=="breath")
+		var start=breath.elapsed
+		var guard=0
+		while not ja.channel.is_empty() and guard<40:
+			if accelerated:
+				assert(breath.breath_tap())
+				if not ja.channel.is_empty():
+					assert(not breath.breath_tap())
+			if not ja.channel.is_empty():
+				breath.advance(0.4 if accelerated else 0.2)
+			guard+=1
+		assert(ja.channel.is_empty() and is_equal_approx(breath.tactics.breath_shin,12.0))
+		durations.append(breath.elapsed-start)
+	assert(durations[0]>=5.99 and durations[1]<durations[0])
+	# A higher-rank manual maneuver rejects an insufficient fractional balance.
+	var paid=E.new(52)
+	assert(paid.place_hero("S2","liz"))
+	paid.heroes.liz.magic=0
+	paid.heroes.liz.moves.filter(func(m):return m.id=="ritual")[0].level=2
+	paid.initiative=1.0
+	assert(not paid.cast("liz","ritual","liz"))
+	paid.initiative=1.5
+	assert(paid.cast("liz","ritual","liz") and is_equal_approx(paid.initiative,0.0))
 	# Shield layer attribution: Tenma pays overflow even while his protection is on an ally.
 	var ten=res.heroes.tenma
 	var t_hp=ten.hp

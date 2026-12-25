@@ -1,4 +1,4 @@
-# Gakko Chikara TD — 3.3.0
+# Gakko Chikara TD — 3.4.0
 
 Os valores numéricos são adaptações para TD, não a transcrição das fichas do RPG.
 
@@ -495,3 +495,11 @@ Iniciativa compartilhada: 0–100, começa com 20, entrada passiva de 0,5/s, imp
 Estados: paralisia e pânico param e interrompem ações; pânico aumenta dano recebido em 25%; confusão reduz dano infligido em 35%; medo impede manobras ofensivas manuais, sem impedir básicos ou suporte. Inimigos têm janela de proteção contra controle repetido (1,5 s comuns, 3 s elites/construtos, 5 s chefes); deslocamento é reduzido em pesados, armadilhas terrestres não atingem voadores, sangramento reduz a recuperação do chefe. Inimigos também aplicam estados. Indicadores e descrições de custos mostram os recursos e a reação aos estados.
 
 A suíte gakko-resources-v5 testa oito políticas com recursos, incluindo acionamento de Ritual e recuperação de espadas. A curva por segundo registra Iniciativa e heróis ativos. Não combinar amostras com v4 para inferência causal.
+
+## Custo por estrela, estresse e Fôlego (3.4.0)
+
+Custo de Iniciativa por uso = custo original de 1★ + 0,5 × (estrelas − 1). Aplica-se igualmente a ataques automáticos, manobras manuais e compartilhadas, sem modificar o custo de implantação ou retirada e sem vincular ao nível do herói. Cartas e fichas mostram o custo fracionário. A atualização conserva os efeitos de status da 3.3.0 até revisão específica.
+
+Cory e Yuina: uso seguro inicia Estresse 1 por 8 s. Repetir antes do prazo passa a Estresse 2, causa 2% dos PV máximos (arredondamento para cima) e reinicia o prazo com 9 s. Novas repetições dobram o dano (4%, 8%, 16%, 32%, 64%...) e acrescentam 1 s. Após completar o descanso, o estresse volta a 0. Afeta usos manuais e passivos efetivamente resolvidos, incluindo Premonição; não impede deliberadamente o uso antes do prazo. O temporal de cura não é vidência. Indicador no mapa e na ficha mostra estresse/tempo e risco do próximo uso.
+
+James: Fôlego (Energia/Poder, alvo próprio, canalizável, inicial 1★). Recupera 2/2,5/3/3,5/4 de Shin por segundo de progresso, durante 6 s, total 12/15/18/21/24, limitado ao Shin faltante. Recarga base 14/13/12/11/10 s e preparo de 0,4 s. Cada clique durante Fôlego adianta 0,6 s de progresso, com intervalo mínimo de 0,4 s; não existe bônus adicional de Shin por clique. A recuperação natural de Shin é suspensa apenas durante Fôlego para manter o total da técnica independente do tempo real de canalização. O restante dos recursos mantém as regras de 3.3.0.

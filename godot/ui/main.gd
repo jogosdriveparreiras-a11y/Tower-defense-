@@ -4,7 +4,7 @@ const E=preload("res://core/engine.gd")
 const D=preload("res://core/data.gd")
 const MapUI=preload("res://ui/battle_map.gd")
 const SkillTile=preload("res://ui/skill_tile.gd")
-const RELEASE="3.3.0"
+const RELEASE="3.4.0"
 const HERO_IDS=["krystal","liz","vikki","yuina","tenma","cory","matt","james"]
 const APPROVED_PORTRAITS={"matt":preload("res://assets/portraits/matt.webp"),"james":preload("res://assets/portraits/james.webp"),"tenma":preload("res://assets/portraits/tenma.webp"),"cory":preload("res://assets/portraits/cory.webp"),"krystal":preload("res://assets/portraits/krystal.webp"),"liz":preload("res://assets/portraits/liz.webp"),"vikki":preload("res://assets/portraits/vikki.webp"),"yuina":preload("res://assets/portraits/yuina.webp")}
 const TYPES={"Físico":Color("#f0ad96"),"Energia":Color("#72e6ce"),"Místico":Color("#c8a6ff")}
@@ -409,10 +409,11 @@ func resource_text(h):
 	match h.id:
 		"krystal": return "Munição %d/%d · sem recarga durante a run"%[h.ammo,D.AMMO_MAX]
 		"liz": return "Magia %.1f/%.0f · Ritual recupera Magia"%[h.magic,D.MAGIC_MAX]
-		"vikki","james": return "Shin %.1f/%.0f · +1/s"%[h.shin,D.SHIN_MAX]
+		"vikki": return "Shin %.1f/%.0f · +1/s"%[h.shin,D.SHIN_MAX]
+		"james": return "Shin %.1f/%.0f · +1/s fora de Fôlego"%[h.shin,D.SHIN_MAX]
 		"cory","yuina":
-			var left=maxf(0,D.STRAIN_WINDOW-(g.elapsed-h.strain_at))
-			return "Sobrecarga: %.1f s (%d%% PV se repetir)"%[left,D.STRAIN_PERCENT] if left>0 else "Sem sobrecarga"
+			var left=maxf(0,h.strain_until-g.elapsed)
+			return "Estresse %d · %.1f s · Próximo uso: −%.0f%% PV"%[h.strain_level,left,g.next_strain_percent(h)] if left>0 else "Estresse 0 · Uso seguro"
 		"tenma": return "Barreiras destruídas: recebe dano excedente das barreiras próprias."
 		"matt": return ("Espadas no chão: "+", ".join(PackedStringArray(h.dropped_swords.keys())) if not h.dropped_swords.is_empty() else "Espadas disponíveis")
 	return ""
@@ -422,13 +423,13 @@ func skill_resource_text(sk):
 	var label={"ammo":"balas","shin":"Shin","magic":"Magia"}.get(resource,"")
 	var value=(" · %d %s"%[sk.resource_cost,label]) if resource!="" else ""
 	if sk.get("strain",false):
-		value+=" · Sobrecarga se repetir"
+		value+=" · Estresse: 8 s de descanso; repetição: 2%, 4%, 8%... dos PV e +1 s a cada nível"
 	if sk.get("sword",false):
 		value+=" · Espada recuperável"
 	return value
 
 func tap_ritual():
-	if g.ritual_tap():
+	if (selected=="james" and g.breath_tap()) or (selected=="liz" and g.ritual_tap()):
 		after_change()
 
 func on_sword(mid):
@@ -520,10 +521,10 @@ func on_area(p):
 func choose_move(mid):
 	if selected=="":
 		return
-	if mid=="ritual":
-		if g.heroes.liz.channel.get("mode","")=="ritual":
+	if mid in ["ritual","breath"]:
+		if g.heroes[selected].channel.get("mode","")==mid:
 			tap_ritual()
-		elif g.cast("liz","ritual","liz"):
+		elif g.cast(selected,mid,selected):
 			targeting=""
 			after_change()
 		return
@@ -638,8 +639,10 @@ func refresh():
 		dock_header.add_theme_color_override("font_color",TYPES[h.type])
 		dock_hp.text="PV %d/%d  ·  Barreira %d  ·  Retidos %d/4"%[h.hp,h.hp_max,h.shield,g.count_blocked(h)]
 		dock_resource.text=resource_text(h)
-		ritual_button.visible=h.id=="liz" and h.channel.get("mode","")=="ritual"
-		ritual_button.disabled=not ritual_button.visible or h.magic>=D.MAGIC_MAX or g.elapsed+0.000001<h.channel.get("tap_at",0)
+		var channel_mode=h.channel.get("mode","")
+		ritual_button.visible=channel_mode in ["ritual","breath"]
+		ritual_button.text="Acelerar Fôlego" if channel_mode=="breath" else "Acelerar ritual + Magia"
+		ritual_button.disabled=not ritual_button.visible or g.elapsed+0.000001<h.channel.get("tap_at",0) or (channel_mode=="ritual" and h.magic>=D.MAGIC_MAX)
 		dock_passive.text=D.PASSIVES[h.passive][0]+" · "+g.passive_note(h)+(" · "+", ".join(PackedStringArray(h.negative.keys())) if not h.negative.is_empty() else "")
 		dock_quote.text=last_quote
 		if not h.intent.is_empty():
@@ -674,23 +677,23 @@ func add_skill_tile(h,mid,level,ready_at,available,automatic):
 	var remaining=max(0,ready_at-g.elapsed)
 	b.fraction=clamp(1.0-remaining/float(E.cooldown(sk.cd,E.effective_stat(h,"speed"))),0,1) if level>0 else 0
 	b.tint=TYPES[sk.type]
-	b.detail="%d I · %s"%[sk.cost,"Auto" if automatic else ("Bloq." if level==0 else ("Pronta" if available else ("Impedida" if g.disabled(h) or not h.channel.is_empty() else ("%.1fs"%remaining if remaining>0 else "Aguarde"))))]
+	b.detail="%.1f I · %s"%[sk.cost,"Auto" if automatic else ("Bloq." if level==0 else ("Pronta" if available else ("Impedida" if g.disabled(h) or not h.channel.is_empty() else ("%.1fs"%remaining if remaining>0 else "Aguarde"))))]
 	if not h.intent.is_empty() and h.intent.skill==mid:
 		b.fraction=clampf((g.elapsed-h.intent.start)/(h.intent.end-h.intent.start),0,1)
-		b.detail="%d I · %.1fs"%[sk.cost,maxf(0,h.intent.end-g.elapsed)]
+		b.detail="%.1f I · %.1fs"%[sk.cost,maxf(0,h.intent.end-g.elapsed)]
 	var reason=g.action_block_reason(h,sk,mid,automatic)
 	if sk.has("resource") and level>0 and reason=="" and (h.intent.is_empty() or h.intent.skill!=mid):
 		var abbreviation={"ammo":"B","magic":"M","shin":"S"}[sk.resource]
-		b.detail="%dI/%d%s · %s"%[sk.cost,sk.resource_cost,abbreviation,"Auto" if automatic else ("Pronta" if available else ("%.1fs"%remaining if remaining>0 else "Aguarde"))]
+		b.detail="%.1fI/%d%s · %s"%[sk.cost,sk.resource_cost,abbreviation,"Auto" if automatic else ("Pronta" if available else ("%.1fs"%remaining if remaining>0 else "Aguarde"))]
 	if level>0 and reason!="" and (h.intent.is_empty() or h.intent.skill!=mid):
-		b.detail="%d I · %s"%[sk.cost,reason]
-	var tapping=mid=="ritual" and h.channel.get("mode","")=="ritual"
+		b.detail="%.1f I · %s"%[sk.cost,reason]
+	var tapping=mid in ["ritual","breath"] and h.channel.get("mode","")==mid
 	if tapping:
-		b.detail="Toque: +%.1f M"%h.channel.tap_magic
+		b.detail=("Toque: +%.1f M"%h.channel.tap_magic) if mid=="ritual" else ("Toque: −%.1fs"%minf(D.BREATH_TAP_SECONDS,h.channel.duration-h.channel.progress))
 		b.fraction=clampf((g.elapsed-h.channel.start)/(h.channel.end-h.channel.start),0,1)
-	b.disabled=automatic or (not available and not tapping)
+	b.disabled=automatic or (not available and not tapping) or (tapping and g.elapsed+0.000001<h.channel.tap_at)
 	b.active_target=mid==targeting
-	b.tooltip_text=sk.name+" · "+sk.type+"/"+sk.category+" · Potência "+str(sk.power)+" · %d I · %.1f s de preparo · "%[sk.cost,sk.windup]+str(sk.desc)+skill_resource_text(sk)
+	b.tooltip_text=sk.name+" · "+sk.type+"/"+sk.category+" · Potência "+str(sk.power)+" · %.1f I · %.1f s de preparo · "%[sk.cost,sk.windup]+str(sk.desc)+skill_resource_text(sk)
 	b.pressed.connect(choose_move.bind(mid))
 	dock_skills.add_child(b)
 
@@ -789,7 +792,7 @@ func skill_sheet(h,mid,level,automatic):
 		var description=rank.desc
 		if rank.radius>0 and not "raio" in description:
 			description+=" · Raio "+str(rank.radius)
-		var text_row="%d★%s  Potência %d · Recarga %d→%.1f s · Alcance %s · %d I · Preparo %.1f s\n%s"%[i+1," (atual)" if level==i+1 else "",rank.power,rank.cd,E.cooldown(rank.cd,E.effective_stat(h,"speed")),rank.range,rank.cost,rank.windup,description+skill_resource_text(rank)]
+		var text_row="%d★%s  Potência %d · Recarga %d→%.1f s · Alcance %s · %.1f I · Preparo %.1f s\n%s"%[i+1," (atual)" if level==i+1 else "",rank.power,rank.cd,E.cooldown(rank.cd,E.effective_stat(h,"speed")),rank.range,rank.cost,rank.windup,description+skill_resource_text(rank)]
 		panel.add_child(label_text(text_row,16,Color("#83f0ce") if level==i+1 else Color("#d7e4e7")))
 
 func close_sheet():
@@ -839,7 +842,7 @@ func show_draft():
 		panel.add_child(owner)
 		panel.add_child(label_text(("%s · %d★"%["NOVA" if c.kind=="nova" else "MELHORIA",level]),15,Color("#f3ce7c")))
 		panel.add_child(label_text(r.icon+" "+r.name,19,TYPES[r.type]))
-		panel.add_child(label_text("%s / %s\nPotência %d\nRecarga %.1f s\nAlcance %s\nAlvo: %s\n%d I · Preparo %.1f s"%([r.type,r.category,r.power,E.cooldown(r.cd,E.effective_stat(h,"speed")),r.range,TARGETS[r.target],r.cost,r.windup]),15))
+		panel.add_child(label_text("%s / %s\nPotência %d\nRecarga %.1f s\nAlcance %s\nAlvo: %s\n%.1f I · Preparo %.1f s"%([r.type,r.category,r.power,E.cooldown(r.cd,E.effective_stat(h,"speed")),r.range,TARGETS[r.target],r.cost,r.windup]),15))
 		var desc=label_text(r.desc+skill_resource_text(r)+(" · Raio "+str(r.radius) if r.radius>0 else ""),14)
 		desc.size_flags_vertical=Control.SIZE_EXPAND_FILL
 		panel.add_child(desc)

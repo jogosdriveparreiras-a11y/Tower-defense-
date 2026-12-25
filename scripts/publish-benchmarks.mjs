@@ -11,11 +11,12 @@ import { buildSummary as gakkoSummary,SUITE as GAKKO } from "./benchmark-gakko.m
 import { buildSummary as realtimeSummary,SUITE as REALTIME } from "./benchmark-realtime.mjs";
 import { buildSummary as initiativeSummary,SUITE as INITIATIVE } from "./benchmark-initiative.mjs";
 import { buildSummary as resourcesSummary,SUITE as RESOURCES } from "./benchmark-resources.mjs";
+import { buildSummary as stressSummary,SUITE as STRESS } from "./benchmark-stress.mjs";
 const local=process.argv.includes("--local");
 const count=local?Number(process.env.BENCH_SEED_COUNT||100):100;
 const out=process.env.BENCH_OUT||"benchmarks";
 const hash=engineHash(CURRENT_RELEASE);
-const suites={ [FROST]:{script:"scripts/simulate.py",summary:"scripts/benchmark-data.mjs",build:frostSummary},[GAKKO]:{script:"scripts/simulate-gakko.py",summary:"scripts/benchmark-gakko.mjs",build:gakkoSummary},[REALTIME]:{script:"scripts/simulate-godot-realtime.py",summary:"scripts/benchmark-realtime.mjs",build:realtimeSummary},[INITIATIVE]:{script:"scripts/simulate-godot-initiative.py",summary:"scripts/benchmark-initiative.mjs",build:initiativeSummary},[RESOURCES]:{script:"scripts/simulate-godot-resources.py",summary:"scripts/benchmark-resources.mjs",build:resourcesSummary}};
+const suites={ [FROST]:{script:"scripts/simulate.py",summary:"scripts/benchmark-data.mjs",build:frostSummary},[GAKKO]:{script:"scripts/simulate-gakko.py",summary:"scripts/benchmark-gakko.mjs",build:gakkoSummary},[REALTIME]:{script:"scripts/simulate-godot-realtime.py",summary:"scripts/benchmark-realtime.mjs",build:realtimeSummary},[INITIATIVE]:{script:"scripts/simulate-godot-initiative.py",summary:"scripts/benchmark-initiative.mjs",build:initiativeSummary},[RESOURCES]:{script:"scripts/simulate-godot-resources.py",summary:"scripts/benchmark-resources.mjs",build:resourcesSummary},[STRESS]:{script:"scripts/simulate-godot-stress.py",summary:"scripts/benchmark-stress.mjs",build:stressSummary}};
 if(hash!==CURRENT_RELEASE.engineHash)throw Error("Manifesto DRAGO desatualizado");
 const blob=local?null:await import("@vercel/blob");
 
@@ -32,8 +33,8 @@ try{
     const original=suites[suite];if(!original)throw Error("Suite não reconhecida: "+suite);
     const selected=release.engine==="godot"&&suite===GAKKO?{...original,script:"scripts/simulate-godot.py"}:original;
     const suiteDigest=createHash("sha256").update(readFileSync(selected.script)).update(readFileSync(selected.summary));
-    if(release.engine==="godot")suiteDigest.update(readFileSync(suite===RESOURCES?"godot/tools/benchmark_resources.gd":suite===INITIATIVE?"godot/tools/benchmark_initiative.gd":suite===REALTIME?"godot/tools/benchmark_realtime.gd":"godot/tools/benchmark.gd"));
-    if(suite===REALTIME||suite===INITIATIVE||suite===RESOURCES)suiteDigest.update(readFileSync("scripts/benchmark-gakko.mjs"));
+    if(release.engine==="godot")suiteDigest.update(readFileSync(suite===STRESS?"godot/tools/benchmark_stress.gd":suite===RESOURCES?"godot/tools/benchmark_resources.gd":suite===INITIATIVE?"godot/tools/benchmark_initiative.gd":suite===REALTIME?"godot/tools/benchmark_realtime.gd":"godot/tools/benchmark.gd"));
+    if(suite===REALTIME||suite===INITIATIVE||suite===RESOURCES||suite===STRESS)suiteDigest.update(readFileSync("scripts/benchmark-gakko.mjs"));
     const suiteHash=suiteDigest.digest("hex");
     const prefix="drago/lab/"+suite+"/"+release.version+"/";
     if(blob){

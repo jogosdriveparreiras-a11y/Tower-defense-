@@ -143,11 +143,13 @@ func reset(value=42):
 	heroes = {}
 	for hid in D.HEROES:
 		var h = D.HEROES[hid].duplicate(true)
-		h.merge({"id":hid,"hp_max":h.hp,"xp":0,"level":D.START_LEVEL,"slot":null,"fallen":false,"shield":0,"shield_until":0,"shield_owner":null,"shield_layers":[],"ammo":D.AMMO_MAX if hid=="krystal" else 0,"shin":D.SHIN_MAX if hid in ["vikki","james"] else 0.0,"magic":D.MAGIC_MAX if hid=="liz" else 0.0,"strain_at":-999.0,"last_sword":"","dropped_swords":{},"retrieval":{},"intent":{},"channel":{},"damage_history":[],"buff":0,"buff_until":0,"basic_at":0,"passive_at":0,"immune_until":0,"basic_level":1,"negative":{},"fanatic_bonus":0,"protection_multiplier":1.0,"moves":[]},true)
+		h.merge({"id":hid,"hp_max":h.hp,"xp":0,"level":D.START_LEVEL,"slot":null,"fallen":false,"shield":0,"shield_until":0,"shield_owner":null,"shield_layers":[],"ammo":D.AMMO_MAX if hid=="krystal" else 0,"shin":D.SHIN_MAX if hid in ["vikki","james"] else 0.0,"magic":D.MAGIC_MAX if hid=="liz" else 0.0,"strain_at":-999.0,"strain_until":0.0,"strain_level":0,"last_sword":"","dropped_swords":{},"retrieval":{},"intent":{},"channel":{},"damage_history":[],"buff":0,"buff_until":0,"basic_at":0,"passive_at":0,"immune_until":0,"basic_level":1,"negative":{},"fanatic_bonus":0,"protection_multiplier":1.0,"moves":[]},true)
 		for s in h.skills.slice(0,2):
 			h.moves.append({"id":s,"level":1,"ready_at":0})
 		if hid=="liz":
 			h.moves.append({"id":"ritual","level":1,"ready_at":0})
+		elif hid=="james":
+			h.moves.append({"id":"breath","level":1,"ready_at":0})
 		heroes[hid] = h
 	enemies = []
 	pending = []
@@ -156,7 +158,7 @@ func reset(value=42):
 	hold_basics = false
 	traps = []
 	defeat_reason = ""
-	tactics = {"generated":0.0,"posture":0.0,"spent_basic":0,"spent_manual":0,"spent_deploy":0,"spent_withdraw":0,"hero_interrupts":0,"enemy_interrupts":0,"fizzles":0,"deaths":0,"withdrawals":0,"trap_triggers":0,"ammo_spent":0,"shin_spent":0,"magic_spent":0,"magic_restored":0.0,"ritual_taps":0,"strain_damage":0,"feedback_damage":0,"swords_lost":0,"swords_recovered":0,"status_applied":0,"initiative_wasted":0.0}
+	tactics = {"generated":0.0,"posture":0.0,"spent_basic":0,"spent_manual":0,"spent_deploy":0,"spent_withdraw":0,"hero_interrupts":0,"enemy_interrupts":0,"fizzles":0,"deaths":0,"withdrawals":0,"trap_triggers":0,"ammo_spent":0,"shin_spent":0,"magic_spent":0,"magic_restored":0.0,"ritual_taps":0,"breath_taps":0,"breath_shin":0.0,"strain_damage":0,"strain_events":0,"max_stress":0,"feedback_damage":0,"swords_lost":0,"swords_recovered":0,"status_applied":0,"initiative_wasted":0.0}
 	next_wave_at = null
 	serial = 0
 	total_abates = 0
@@ -325,7 +327,7 @@ func passive_note(h):
 	return {"headshot":"+%d pp crítico · +%d%% dano crítico" % [l,2*l],"selfcontrol":"%d%%/s por estado mental" % l,"protection":"+%d%% atributos" % pyround((h.protection_multiplier-1)*100),"premonition":"%d%% contra golpe fatal" % (2*l),"cube":"+%d%% dano · 1%% PV por manual ofensiva" % (2*l),"teleport":"%d%% esquiva" % (2*l),"fanatic":"+%d%% contra Místicos" % h.fanatic_bonus,"heroic":"+%d%% contra níveis superiores" % l}[h.passive]
 
 func offensive(s):
-	return s.kind not in ["heal","shield","buff","ritual"]
+	return s.kind not in ["heal","shield","buff","ritual","breath"]
 
 func has_status(h,name):
 	return h.negative.get(name,0)>elapsed
@@ -365,11 +367,13 @@ func pay_personal(h,s,mid):
 	return true
 
 func action_ready(h,s,mid,basic=false):
-	return h.slot!=null and h.hp>0 and not (s.kind=="ritual" and h.magic>=D.MAGIC_MAX) and not disabled(h) and h.retrieval.is_empty() and h.channel.is_empty() and (basic or not has_status(h,"Medo") or not offensive(s)) and initiative+0.000001>=s.cost and resource_ready(h,s,mid)
+	return h.slot!=null and h.hp>0 and not (s.kind=="ritual" and h.magic>=D.MAGIC_MAX) and not (s.kind=="breath" and h.shin>=D.SHIN_MAX) and not disabled(h) and h.retrieval.is_empty() and h.channel.is_empty() and (basic or not has_status(h,"Medo") or not offensive(s)) and initiative+0.000001>=s.cost and resource_ready(h,s,mid)
 
 func action_block_reason(h,s,mid,basic=false):
 	if s.kind=="ritual" and h.magic>=D.MAGIC_MAX:
 		return "Magia cheia"
+	if s.kind=="breath" and h.shin>=D.SHIN_MAX:
+		return "Shin cheio"
 	if not resource_ready(h,s,mid):
 		if h.id=="matt" and h.dropped_swords.has(mid):
 			return "Espada caída"
@@ -398,13 +402,20 @@ func direct_damage(h,amount,label,stat=""):
 		remove_hero(h)
 	return actual
 
+func next_strain_percent(h):
+	return D.STRAIN_PERCENT*pow(2.0,maxi(0,h.strain_level-1)) if h.strain_until>elapsed else 0.0
+
 func apply_strain(h):
 	if h.fallen:
 		return
-	var repeated=elapsed-h.strain_at<D.STRAIN_WINDOW
+	var damage_pct=next_strain_percent(h)
+	h.strain_level=h.strain_level+1 if damage_pct>0 else 1
 	h.strain_at=elapsed
-	if repeated:
-		direct_damage(h,max(1,ceili(h.hp_max*D.STRAIN_PERCENT/100.0)),"Sobrecarga","strain_damage")
+	h.strain_until=elapsed+D.STRAIN_WINDOW+(h.strain_level-1)*D.STRAIN_STEP
+	tactics.max_stress=maxi(tactics.max_stress,h.strain_level)
+	if damage_pct>0:
+		tactics.strain_events+=1
+		direct_damage(h,max(1,ceili(h.hp_max*minf(100.0,damage_pct)/100.0)),"Estresse %d"%h.strain_level,"strain_damage")
 
 func drop_sword(h):
 	var mid=h.last_sword
@@ -465,6 +476,31 @@ func ritual_tap():
 	h.channel.restored+=actual
 	tactics.ritual_taps+=1
 	status_event(h,"+%.1f Magia"%actual)
+	return true
+
+# Fôlego pays out a fixed amount per unit of channel progress; taps only move progress.
+func advance_breath(h,seconds):
+	var q=h.channel
+	var step=minf(seconds,q.duration-q.progress)
+	var restored=minf(D.SHIN_MAX-h.shin,step*q.rate)
+	h.shin+=restored
+	q.restored+=restored
+	tactics.breath_shin+=restored
+	q.progress+=step
+	q.start=elapsed-q.progress
+	q.end=elapsed+q.duration-q.progress
+	if q.progress>=q.duration-0.000001 or h.shin>=D.SHIN_MAX-0.000001:
+		end_channel(h)
+	return restored
+
+func breath_tap():
+	var h=heroes.james
+	if estado!="EM_ONDA" or h.slot==null or h.channel.get("mode","")!="breath" or disabled(h) or elapsed+0.000001<h.channel.tap_at:
+		return false
+	h.channel.tap_at=elapsed+D.CHANNEL_TAP_INTERVAL
+	tactics.breath_taps+=1
+	var restored=advance_breath(h,D.BREATH_TAP_SECONDS)
+	status_event(h,"+%.1f Shin"%restored)
 	return true
 
 func attack_damage(a,d,s,rank=1,spread=false):
@@ -781,6 +817,8 @@ func resolve_hero(h):
 		targets=enemies.filter(func(e):return e.hp>0 and dist(a,e)<=s.radius)
 	if kind=="ritual":
 		h.channel={"mode":"ritual","start":elapsed,"end":elapsed+duration,"label":s.name,"rate":s.magic_rate,"tap_magic":s.tap_magic,"tap_at":elapsed,"restored":0.0}
+	elif kind=="breath":
+		h.channel={"mode":"breath","start":elapsed,"end":elapsed+duration,"duration":float(duration),"progress":0.0,"label":s.name,"rate":s.shin_rate,"tap_at":elapsed,"restored":0.0}
 	elif s.has("trap_time"):
 		traps.append({"x":a.x,"y":a.y,"owner":h.id,"rank":i.rank,"until":elapsed+s.trap_time,"radius":s.radius})
 		status_event(h,"Armadilha instalada")
@@ -1082,8 +1120,10 @@ func _integrate():
 		spawn(row[2],row[1])
 	for h in heroes.values():
 		sync_shield(h)
-		if not h.fallen and h.id in ["vikki","james"]:
+		if not h.fallen and h.id in ["vikki","james"] and h.channel.get("mode","")!="breath":
 			h.shin=minf(D.SHIN_MAX,h.shin+STEP*D.SHIN_REGEN)
+		if h.strain_level>0 and h.strain_until<=elapsed:
+			h.strain_level=0
 		h.damage_history=h.damage_history.filter(func(row):return row[0]>=elapsed-4.0)
 		for key in h.negative.keys():
 			if h.negative[key]<=elapsed:
@@ -1109,6 +1149,9 @@ func _integrate():
 			update_retrieval(h)
 			continue
 		if not h.channel.is_empty():
+			if h.channel.get("mode","")=="breath":
+				advance_breath(h,STEP)
+				continue
 			if h.channel.get("mode","")=="ritual":
 				h.channel.restored+=restore_magic(h,h.channel.rate*STEP)
 				if h.channel.end<=elapsed or h.magic>=D.MAGIC_MAX:

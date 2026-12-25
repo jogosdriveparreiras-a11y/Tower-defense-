@@ -5,6 +5,7 @@ signal enemy_pressed(eid)
 signal area_pressed(p)
 signal sword_pressed(mid)
 const E=preload("res://core/engine.gd")
+const D=preload("res://core/data.gd")
 const HERO_IDS=["krystal","liz","vikki","yuina","tenma","cory","matt","james"]
 const TYPES={"Físico":Color("#f09c81"),"Energia":Color("#6de8d4"),"Místico":Color("#c6a1ff")}
 var g
@@ -207,6 +208,10 @@ func _draw():
 			draw_circle(p+Vector2(22,-28)*scale_factor,5*scale_factor,Color("#80ff9d"))
 		if not h.negative.is_empty():
 			draw_circle(p+Vector2(-22,-27)*scale_factor,5*scale_factor,Color("#ffcb65"))
+		if h.strain_until>g.elapsed:
+			var stress_color=Color("#ffc35c") if h.strain_level<=2 else Color("#ff6258")
+			draw_arc(p,34*scale_factor,-PI/2,-PI/2+TAU*clampf((h.strain_until-g.elapsed)/(D.STRAIN_WINDOW+h.strain_level-1),0,1),32,stress_color,2,true)
+			draw_string(font,p+Vector2(-39,-36)*scale_factor,"E%d"%h.strain_level,HORIZONTAL_ALIGNMENT_CENTER,25*scale_factor,12*scale_factor,stress_color)
 		if h.shield>0:
 			draw_arc(p,31*scale_factor,0,TAU,40,Color("#6ce5ff"),2,true)
 		if not h.intent.is_empty():
@@ -319,7 +324,7 @@ const FX_PROFILES={
 	"push":"psychic","forcefield":"shield","telekinesis":"psychic","crush":"shockwave",
 	"kick":"kick","fuzilar":"energy_bolt","remote":"teleport","evacuate":"teleport",
 	"slash":"slash","katana":"red_slash","repulsion":"dark_slash","life":"life_slash","drake":"red_slash",
-	"palm":"wind","shear":"wind_blade","yin":"heal","hurricane":"wind_dome",
+	"palm":"wind","shear":"wind_blade","yin":"heal","hurricane":"wind_dome","breath":"wind_dome",
 	"enemy_baton":"fist","enemy_whip":"electric","enemy_shot":"bullet","enemy_blade":"slash","enemy_cannon":"energy_bolt"}
 const FX_PROJECTILES=["bullet","heavy_bullet","arrow","solar_arrow","shuriken","fireball","psychic","energy_bolt","wind","wind_blade","electric"]
 

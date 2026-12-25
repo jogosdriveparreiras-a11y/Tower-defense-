@@ -14,3 +14,5 @@ A partir de 3.1.0, combat time é `elapsed` (segundos reais) e `tick` é apenas 
 A partir de 3.2.0 a suíte é `gakko-initiative-v4`: `godot/tools/benchmark_initiative.gd`, `scripts/simulate-godot-initiative.py`, `scripts/benchmark-initiative.mjs` (depende também de benchmark-gakko.mjs). Preservar essas políticas e arquivos após publicação; mudança futura de políticas ou resumo exige nova suíte. O validador aceita a derrota por elenco esgotado apenas nessa suíte e mantém a compatibilidade dos registros anteriores.
 
 A partir de 3.3.0 a suíte é `gakko-resources-v5`: `godot/tools/benchmark_resources.gd`, `scripts/simulate-godot-resources.py`, `scripts/benchmark-resources.mjs`. Preservar os arquivos de v4 e anteriores byte a byte. A trajetória de Iniciativa e os recursos individuais são telemetria complementar, sem redefinir as dimensões DRAGO.
+
+A partir de 3.4.0 a suíte é `gakko-stress-v6`: `godot/tools/benchmark_stress.gd`, `scripts/simulate-godot-stress.py`, `scripts/benchmark-stress.mjs`. Preserve v5 e anteriores byte a byte. Os novos contadores de estresse e Fôlego não alteram as dimensões DRAGO.

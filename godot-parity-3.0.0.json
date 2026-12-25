@@ -1,0 +1,24 @@
+{
+  "legacy": "2.2.1",
+  "migration": "3.0.0",
+  "suite": "gakko-bench-v2",
+  "checked": 800,
+  "identicalWithinTolerance": 800,
+  "absoluteTolerance": 1e-08,
+  "fields": [
+    "outcome",
+    "combat",
+    "tick",
+    "trace",
+    "actions",
+    "waves",
+    "offers",
+    "choices",
+    "casts"
+  ],
+  "outcomes": {
+    "failure": 132,
+    "success": 668
+  },
+  "differences": []
+}

@@ -1,4 +1,4 @@
-# Gakko Chikara TD — 2.2.0
+# Gakko Chikara TD — 3.0.0
 
 Os valores numéricos são adaptações para TD, não a transcrição das fichas do RPG.
 
@@ -452,3 +452,7 @@ A campanha preserva cinco ondas, rotas e limite de bloqueio. Zangões de níveis
 Protocolo drago-gakko-2 e suíte gakko-bench-v2 inalterados. Cada release é arquivada separadamente com 800 partidas (8 políticas × 100 sementes). A observação 2.2.0 é adicionada ao manifesto; dados reais, sintéticos e QA separados. Valores-base das políticas do laboratório fixos: os agentes continuam usando as tabelas de 1★ para estimar prioridades, mas a execução valida e usa a estrela atual no motor.
 
 Regenerar index.html e frost.html com python game/build_html.py, executar npm test, node tests/version-guard.js e npm run benchmark.
+
+## Migração 3.0.0
+
+Regras e dados de 2.2.1 portados para Godot com a mesma lógica de combate e políticas sintéticas; veja `godot/core/data.gd`, `godot/core/engine.gd` e `godot/tools/benchmark.gd`. A interface de combate é construída por controles, cena, desenhos e animações nativos do Godot. O painel Balanceamento continua Web. O relatório de paridade não implica igualdade visual.

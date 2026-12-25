@@ -44,3 +44,9 @@ Resultado local da suíte completa (sementes 1–100): 668 vitórias, 132 derrot
 ## Gakko 2.2.1
 
 Correção de texto do Elenco, sem alteração de regras ou função DRAGO. O motor e as políticas são idênticos aos da 2.2.0; as simulações são executadas novamente e arquivadas como release própria, sem combinar as duas amostras.
+
+## Godot 3.0.0
+
+A fonte de combate é GDScript em godot/core, compartilhada com o laboratório headless. O protocolo drago-gakko-2 e a suíte gakko-bench-v2 continuam os mesmos; o hash identifica o novo motor. A portabilidade foi verificada com as mesmas 8 políticas × 100 sementes das versões Python 2.2.1 e Godot 3.0.0, comparando resultado, composição de combate, ticks, trajetória por tick, ações, ondas, ofertas/escolhas de cartas e usos de manobra (tolerância absoluta de 1e-8 em valores numéricos). As 800 partidas coincidiram: 668 sucessos e 132 falhas. Consulte godot-parity-3.0.0.json. Esta é verificação de equivalência computacional da amostra, não validação científica das dimensões ou equivalência de experiência visual.
+
+A Web usa WASM/PCK produzidos pelo Godot, sem Python no jogo novo. A ponte JavaScript encaminha os snapshots ao cliente DRAGO, preservando a fila local e a API/Blob existentes. O manifesto de exportação associa versão, hash do motor e SHA-256 do PCK verificado pelo navegador. O jogo antigo é servido em /legacy-2.2.1/ com registro de versão congelado. O painel continua separando resultados reais, sintéticos e QA, com comparações por versão. Exportações nativas de desktop/Android não foram publicadas e a telemetria central desta versão é Web.

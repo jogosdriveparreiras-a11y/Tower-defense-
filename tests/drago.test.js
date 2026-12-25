@@ -56,5 +56,6 @@ test("new manual moves accepted from 2.2.0",()=>{
     offers:[],choices:[],actions:[],casts:[[1,"liz","voodoo",1],[1,"vikki","cannon",1],[1,"matt","drake",1]]});
   assert.equal(sanitizeRecord(a).casts.length,3);
   assert.equal(sanitizeRecord({...a,version:"2.2.1"}).casts.length,3);
+  assert.equal(sanitizeRecord({...a,version:"3.0.0"}).casts.length,3);
   assert.throws(()=>sanitizeRecord({...a,version:previous.version}));
 });

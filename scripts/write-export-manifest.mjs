@@ -1,0 +1,12 @@
+import {createHash} from "node:crypto";
+import {readFileSync,writeFileSync,statSync} from "node:fs";
+import {CURRENT_RELEASE} from "../lib/drago-version.js";
+import {engineHash} from "./engine-identity.mjs";
+const root="public/godot/";
+const gamePack=readFileSync(root+"index.pck");
+if(gamePack.length<10000||statSync(root+"index.wasm").size<100000)throw Error("Exportação Godot incompleta");
+const hash=engineHash(CURRENT_RELEASE);
+if(hash!==CURRENT_RELEASE.engineHash)throw Error("Motor não corresponde ao manifesto");
+const data={version:CURRENT_RELEASE.version,engine:"godot",godotVersion:"4.8.stable",engineHash:hash,pckSha256:createHash("sha256").update(gamePack).digest("hex")};
+writeFileSync(root+"engine-manifest.json",JSON.stringify(data));
+console.log("Exportação Web verificada",data.version,gamePack.length,"bytes");

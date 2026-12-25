@@ -16,6 +16,9 @@ jobs:
         with:
           python-version: '3.12'
       - run: npm test
+      - name: Instalar Godot e template Web
+        run: echo "GODOT_BIN=$(python3 scripts/install-godot.py)" >> "$GITHUB_ENV"
+      - run: npm run test:godot
       - name: Validar registro imutável de versão
         run: node tests/version-guard.js "${{ github.event.before || github.event.pull_request.base.sha }}"
       - name: Simulações emparelhadas (backup)

@@ -4,14 +4,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
+import { engineHash } from "./engine-identity.mjs";
 import { RELEASES,CURRENT_RELEASE } from "../lib/drago-version.js";
 import { buildSummary as frostSummary,SUITE as FROST } from "./benchmark-data.mjs";
 import { buildSummary as gakkoSummary,SUITE as GAKKO } from "./benchmark-gakko.mjs";
 const local=process.argv.includes("--local");
 const count=local?Number(process.env.BENCH_SEED_COUNT||100):100;
 const out=process.env.BENCH_OUT||"benchmarks";
-const engine=readFileSync("index.html","utf8").split('<script type="text/python" id="game-engine">')[1].split("</script>")[0];
-const hash=createHash("sha256").update(engine).digest("hex");
+const hash=engineHash(CURRENT_RELEASE);
 const suites={ [FROST]:{script:"scripts/simulate.py",summary:"scripts/benchmark-data.mjs",build:frostSummary},[GAKKO]:{script:"scripts/simulate-gakko.py",summary:"scripts/benchmark-gakko.mjs",build:gakkoSummary}};
 if(hash!==CURRENT_RELEASE.engineHash)throw Error("Manifesto DRAGO desatualizado");
 const blob=local?null:await import("@vercel/blob");
@@ -24,8 +24,11 @@ try{
   // Always calculate the current version on a new release and persist BEFORE publication.
   for(const release of RELEASES){
     const suite=release.suite||FROST;
-    const selected=suites[suite];if(!selected)throw Error("Suite não reconhecida: "+suite);
-    const suiteHash=createHash("sha256").update(readFileSync(selected.script)).update(readFileSync(selected.summary)).digest("hex");
+    const original=suites[suite];if(!original)throw Error("Suite não reconhecida: "+suite);
+    const selected=release.engine==="godot"?{...original,script:"scripts/simulate-godot.py"}:original;
+    const suiteDigest=createHash("sha256").update(readFileSync(selected.script)).update(readFileSync(selected.summary));
+    if(release.engine==="godot")suiteDigest.update(readFileSync("godot/tools/benchmark.gd"));
+    const suiteHash=suiteDigest.digest("hex");
     const prefix="drago/lab/"+suite+"/"+release.version+"/";
     if(blob){
       const existing=await blob.get(prefix+"summary.json",{access:"private",useCache:false});

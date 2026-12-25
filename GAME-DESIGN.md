@@ -1,4 +1,4 @@
-# Gakko Chikara TD — 3.1.4
+# Gakko Chikara TD — 3.1.5
 
 Os valores numéricos são adaptações para TD, não a transcrição das fichas do RPG.
 
@@ -468,3 +468,5 @@ O Godot recebe delta de quadro e integra o combate a cada 200 ms, com interpola�
 3.1.3: retratos aprovados de Tenma e Cory passam a ser usados em todos os componentes da interface; os de Matt e James continuam ativos. As quatro heroínas, os sprites de combate e as regras permanecem inalterados.
 
 3.1.4: retratos aprovados de Krystal, Liz e Vikki em toda a interface. Mantidos os demais retratos e sprites, incluindo o de Yuina até aprovação. Mudança exclusivamente visual: nenhuma nova simulação é realizada; a versão 3.1.3 é a referência sintética, e as partidas humanas continuam registradas por versão.
+
+3.1.5: retrato fornecido pelo autor para Yuina, recortado para o mesmo formato dos outros sete retratos. Nenhuma alteração nas regras ou sprites de combate. Benchmark de referência 3.1.3.

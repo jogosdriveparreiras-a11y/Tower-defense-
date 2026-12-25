@@ -16,3 +16,5 @@ A partir de 3.2.0 a suíte é `gakko-initiative-v4`: `godot/tools/benchmark_init
 A partir de 3.3.0 a suíte é `gakko-resources-v5`: `godot/tools/benchmark_resources.gd`, `scripts/simulate-godot-resources.py`, `scripts/benchmark-resources.mjs`. Preservar os arquivos de v4 e anteriores byte a byte. A trajetória de Iniciativa e os recursos individuais são telemetria complementar, sem redefinir as dimensões DRAGO.
 
 A partir de 3.4.0 a suíte é `gakko-stress-v6`: `godot/tools/benchmark_stress.gd`, `scripts/simulate-godot-stress.py`, `scripts/benchmark-stress.mjs`. Preserve v5 e anteriores byte a byte. Os novos contadores de estresse e Fôlego não alteram as dimensões DRAGO.
+
+A partir de 3.5.0 a suíte é `gakko-defense-v7`: `godot/tools/benchmark_defense.gd`, `scripts/simulate-godot-defense.py`, `scripts/benchmark-defense.mjs`. Preserve os arquivos anteriores. Novos contadores de Esquiva, Bloqueio, Queimadura e Veneno não redefinem as dimensões DRAGO.

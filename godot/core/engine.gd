@@ -104,7 +104,8 @@ static func rank_skill(move,rank = 1):
 	return move.ranks[clampi(int(rank),1,5)-1] if move.has("ranks") else move
 
 static func effective_stat(actor,key):
-	return max(1,pyround(actor[key]*actor.get("protection_multiplier",1)))
+	var burn=D.BURN_IMPACT_MULT if key=="impact" and actor.get("negative",{}).has("Queimadura") else 1.0
+	return max(1,pyround(actor[key]*actor.get("protection_multiplier",1)*burn))
 
 static func damage_value(attacker,defender,move,rank=1,roll=100,critical=false,spread=false,buff=0,modifier=1.0,critical_boost=1.0):
 	var m = rank_skill(move,rank)
@@ -143,13 +144,15 @@ func reset(value=42):
 	heroes = {}
 	for hid in D.HEROES:
 		var h = D.HEROES[hid].duplicate(true)
-		h.merge({"id":hid,"hp_max":h.hp,"xp":0,"level":D.START_LEVEL,"slot":null,"fallen":false,"shield":0,"shield_until":0,"shield_owner":null,"shield_layers":[],"ammo":D.AMMO_MAX if hid=="krystal" else 0,"shin":D.SHIN_MAX if hid in ["vikki","james"] else 0.0,"magic":D.MAGIC_MAX if hid=="liz" else 0.0,"strain_at":-999.0,"strain_until":0.0,"strain_level":0,"last_sword":"","dropped_swords":{},"retrieval":{},"intent":{},"channel":{},"damage_history":[],"buff":0,"buff_until":0,"basic_at":0,"passive_at":0,"immune_until":0,"basic_level":1,"negative":{},"fanatic_bonus":0,"protection_multiplier":1.0,"moves":[]},true)
+		h.merge({"id":hid,"hp_max":h.hp,"xp":0,"level":D.START_LEVEL,"slot":null,"fallen":false,"shield":0,"shield_until":0,"shield_owner":null,"shield_layers":[],"ammo":D.AMMO_MAX if hid=="krystal" else 0,"shin":D.SHIN_MAX if hid in ["vikki","james"] else 0.0,"magic":D.MAGIC_MAX if hid=="liz" else 0.0,"strain_at":-999.0,"strain_until":0.0,"strain_level":0,"last_sword":"","dropped_swords":{},"retrieval":{},"intent":{},"channel":{},"damage_history":[],"buff":0,"buff_until":0,"basic_at":0,"passive_at":0,"immune_until":0,"basic_level":1,"negative":{},"dots":{},"defense_chain":0,"defense_until":0.0,"fanatic_bonus":0,"protection_multiplier":1.0,"moves":[]},true)
 		for s in h.skills.slice(0,2):
 			h.moves.append({"id":s,"level":1,"ready_at":0})
 		if hid=="liz":
 			h.moves.append({"id":"ritual","level":1,"ready_at":0})
 		elif hid=="james":
 			h.moves.append({"id":"breath","level":1,"ready_at":0})
+		elif hid=="yuina":
+			h.moves.append({"id":"venom","level":1,"ready_at":0})
 		heroes[hid] = h
 	enemies = []
 	pending = []
@@ -158,7 +161,7 @@ func reset(value=42):
 	hold_basics = false
 	traps = []
 	defeat_reason = ""
-	tactics = {"generated":0.0,"posture":0.0,"spent_basic":0,"spent_manual":0,"spent_deploy":0,"spent_withdraw":0,"hero_interrupts":0,"enemy_interrupts":0,"fizzles":0,"deaths":0,"withdrawals":0,"trap_triggers":0,"ammo_spent":0,"shin_spent":0,"magic_spent":0,"magic_restored":0.0,"ritual_taps":0,"breath_taps":0,"breath_shin":0.0,"strain_damage":0,"strain_events":0,"max_stress":0,"feedback_damage":0,"swords_lost":0,"swords_recovered":0,"status_applied":0,"initiative_wasted":0.0}
+	tactics = {"generated":0.0,"posture":0.0,"spent_basic":0,"spent_manual":0,"spent_deploy":0,"spent_withdraw":0,"hero_interrupts":0,"enemy_interrupts":0,"fizzles":0,"deaths":0,"withdrawals":0,"trap_triggers":0,"ammo_spent":0,"shin_spent":0,"magic_spent":0,"magic_restored":0.0,"ritual_taps":0,"breath_taps":0,"breath_shin":0.0,"strain_damage":0,"strain_events":0,"max_stress":0,"feedback_damage":0,"swords_lost":0,"swords_recovered":0,"status_applied":0,"initiative_wasted":0.0,"hero_dodges":0,"hero_blocks":0,"enemy_dodges":0,"enemy_blocks":0,"hero_block_prevented":0.0,"enemy_block_prevented":0.0,"max_defense_chain":0,"burn_applications":0,"poison_applications":0,"burn_damage_hero":0.0,"burn_damage_enemy":0.0,"poison_damage_hero":0.0,"poison_damage_enemy":0.0}
 	next_wave_at = null
 	serial = 0
 	total_abates = 0
@@ -283,7 +286,7 @@ func spawn(kind,route):
 	var d = D.ENEMY[kind].duplicate(true)
 	serial += 1
 	var p = point(route,0)
-	d.merge({"id":serial,"kind":kind,"hp_max":d.hp,"route":route,"p":0.0,"x":p[0],"y":p[1],"blocked":null,"bypass":[],"posture_blocked":[],"stun":0,"slow":0,"attack_at":elapsed+1,"control_at":0,"bleed_until":0,"bleed_at":0,"bleed":0,"bleed_owner":null,"weaken":0,"weaken_until":0,"passive_at":elapsed+5,"intent":{},"special_at":elapsed+4,"armor_until":0.0,"rush_until":0.0,"grapple_owner":null},true)
+	d.merge({"id":serial,"kind":kind,"hp_max":d.hp,"route":route,"p":0.0,"x":p[0],"y":p[1],"blocked":null,"bypass":[],"posture_blocked":[],"stun":0,"slow":0,"attack_at":elapsed+1,"control_at":0,"bleed_until":0,"bleed_at":0,"bleed":0,"bleed_owner":null,"weaken":0,"weaken_until":0,"passive_at":elapsed+5,"intent":{},"special_at":elapsed+4,"armor_until":0.0,"rush_until":0.0,"grapple_owner":null,"negative":{},"dots":{},"defense_chain":0,"defense_until":0.0},true)
 	enemies.append(d)
 	for h in active():
 		if h.id == "yuina":
@@ -319,12 +322,12 @@ func sync_protection():
 	v.protection_multiplier = multiplier
 	if old != new_hp:
 		if v.hp > 0:
-			v.hp = max(1,min(new_hp,pyround(v.hp*new_hp/float(old))))
+			v.hp = minf(new_hp,v.hp*new_hp/float(old))
 		v.hp_max = new_hp
 
 func passive_note(h):
 	var l = h.level
-	return {"headshot":"+%d pp crítico · +%d%% dano crítico" % [l,2*l],"selfcontrol":"%d%%/s por estado mental" % l,"protection":"+%d%% atributos" % pyround((h.protection_multiplier-1)*100),"premonition":"%d%% contra golpe fatal" % (2*l),"cube":"+%d%% dano · 1%% PV por manual ofensiva" % (2*l),"teleport":"%d%% esquiva" % (2*l),"fanatic":"+%d%% contra Místicos" % h.fanatic_bonus,"heroic":"+%d%% contra níveis superiores" % l}[h.passive]
+	return {"headshot":"+%d pp crítico · +%d%% dano crítico" % [l,2*l],"selfcontrol":"%d%%/s por estado mental" % l,"protection":"+%d%% atributos" % pyround((h.protection_multiplier-1)*100),"premonition":"%d%% contra golpe fatal" % (2*l),"cube":"+%d%% dano · 1%% PV por manual ofensiva" % (2*l),"teleport":"+%d pp Esquiva por Teletransporte" % (2*l),"fanatic":"+%d%% contra Místicos" % h.fanatic_bonus,"heroic":"+%d%% contra níveis superiores" % l}[h.passive]
 
 func offensive(s):
 	return s.kind not in ["heal","shield","buff","ritual","breath"]
@@ -342,6 +345,123 @@ func add_status(h,status_name,duration):
 			interrupt(h,true)
 		status_event(h,status_name)
 		sync_protection()
+
+# The common reaction window is per defender, not per incoming enemy.
+func defense_chance(unit,kind,base=false):
+	var chance=float(unit.get(kind,0))
+	if kind=="dodge" and unit.get("passive")=="teleport":
+		chance+=2.0*unit.level
+	if not base and unit.get("defense_until",0)>elapsed:
+		chance*=pow(0.5,unit.get("defense_chain",0))
+	return clampf(chance,0,100)
+
+func register_defense(unit,kind):
+	unit.defense_chain=(unit.defense_chain+1) if unit.defense_until>elapsed else 1
+	unit.defense_until=elapsed+D.DEFENSE_WINDOW
+	tactics.max_defense_chain=maxi(tactics.max_defense_chain,unit.defense_chain)
+	var prefix="hero_" if unit.has("slot") else "enemy_"
+	tactics[prefix+("dodges" if kind=="dodge" else "blocks")]+=1
+
+# One roll for dodge, then a distinct conditional roll for block.
+# Pure non-damaging techniques have nothing to block but may be dodged.
+func defend(unit,move,can_block=true):
+	var dodge=defense_chance(unit,"dodge")
+	if not move.get("ignore_dodge",false) and dodge>0:
+		var roll=rng.random()*100.0
+		if roll<dodge:
+			var teleport=unit.get("passive")=="teleport" and roll<dodge*2.0*unit.level/defense_chance(unit,"dodge",true)
+			register_defense(unit,"dodge")
+			if teleport:
+				xp(unit,4)
+				posture(unit,"evade")
+				apply_strain(unit)
+			return "teleport" if teleport else "dodge"
+	var block=defense_chance(unit,"block")
+	if can_block and not move.get("ignore_block",false) and block>0 and rng.random()*100.0<block:
+		register_defense(unit,"block")
+		return "block"
+	return ""
+
+func apply_block_damage(unit,dmg,result):
+	if result!="block":
+		return dmg
+	var actual=dmg/3.0
+	var key="hero_block_prevented" if unit.has("slot") else "enemy_block_prevented"
+	tactics[key]+=dmg-actual
+	return actual
+
+func cleanse_dots(unit):
+	var removed=false
+	for name in ["Queimadura","Veneno"]:
+		if unit.negative.has(name):
+			unit.negative.erase(name)
+			removed=true
+		unit.dots.erase(name)
+	return removed
+
+func apply_dot(unit,name,duration,owner=null):
+	if unit.hp<=0 or (unit.has("slot") and unit.slot==null):
+		return false
+	var existing=unit.dots.has(name) and has_status(unit,name)
+	if name=="Veneno" and existing:
+		return false
+	var until=D.POISON_UNTIL_CLEANSED if name=="Veneno" else elapsed+duration
+	if existing:
+		unit.negative[name]=maxf(unit.negative[name],until)
+	else:
+		unit.negative[name]=until
+		unit.dots[name]={"next":elapsed+1.0,"ticks":0,"owner":owner.id if owner!=null and owner.has("slot") else null}
+		tactics.status_applied+=1
+		tactics["burn_applications" if name=="Queimadura" else "poison_applications"]+=1
+		status_event(unit,name)
+	if unit.has("slot"):
+		sync_protection()
+	return not existing
+
+func apply_dot_effects(unit,move,owner):
+	if move.get("burn_chance",0)>0 and rng.random()*100<move.burn_chance:
+		apply_dot(unit,"Queimadura",move.burn_duration,owner)
+	if not has_status(unit,"Veneno") and move.get("poison_chance",0)>0 and rng.random()*100<move.poison_chance:
+		apply_dot(unit,"Veneno",0,owner)
+
+func dot_percent(unit,name):
+	if name=="Queimadura":
+		return D.BURN_PCT
+	return D.POISON_START+D.POISON_STEP*unit.dots.get(name,{}).get("ticks",0)
+
+func update_dots(unit):
+	if unit.hp<=0:
+		return
+	var hero=unit.has("slot")
+	for name in unit.dots.keys():
+		if not unit.negative.has(name):
+			unit.dots.erase(name)
+			continue
+		var dot=unit.dots[name]
+		var until=unit.negative[name]
+		if dot.next<=elapsed+0.000001 and dot.next<=until+0.000001:
+			var damage=unit.hp_max*dot_percent(unit,name)/100.0
+			dot.ticks+=1
+			dot.next+=1.0
+			var key=("burn_" if name=="Queimadura" else "poison_")+"damage_"+("hero" if hero else "enemy")
+			if hero:
+				direct_damage(unit,damage,name,key)
+			else:
+				var before=unit.hp
+				unit.hp=maxf(0,before-damage)
+				var actual=before-unit.hp
+				tactics[key]+=actual
+				status_event(unit,"−%.2f PV · %s"%[actual,name])
+				if unit.hp<=0:
+					if dot.owner!=null:
+						kill_enemy(heroes[dot.owner],unit)
+					else:
+						total_abates+=1
+			if unit.hp<=0:
+				break
+		if until<=elapsed:
+			unit.negative.erase(name)
+			unit.dots.erase(name)
 
 func disabled(h):
 	return has_status(h,"Paralisia") or has_status(h,"Pânico")
@@ -397,7 +517,7 @@ func direct_damage(h,amount,label,stat=""):
 	if stat!="":
 		tactics[stat]+=actual
 	if h.slot!=null:
-		status_event(h,"−%d PV · %s"%[actual,label])
+		status_event(h,"−%.2f PV · %s"%[actual,label])
 	if h.hp<=0:
 		remove_hero(h)
 	return actual
@@ -539,27 +659,34 @@ func kill_enemy(h,e):
 
 func hit(h,e,s,rank=1,spread=false,skill_id=""):
 	if e.hp<=0:
-		return 0
+		return {"damage":0,"connected":false}
 	var m = rank_skill(s,rank)
-	var result = attack_damage(h,e,m,1,spread)
-	var dmg = result[0]
-	if e.armor_until>elapsed:
-		dmg = max(1,floori(dmg/2.0))
-	var before = e.hp
-	e.hp = max(0,before-dmg)
-	var actual = before-e.hp
-	combat_event("hit",{"attacker":h.id,"target":e.id,"x":e.x,"y":e.y,"damage":actual,"effect":m.effect,"skill":h.basic_id if skill_id=="" else skill_id,"from_x":h.x,"from_y":h.y,"critical":result[1],"type":m.type,"effectiveness":effectiveness(m.type,e.type)})
+	var defense=defend(e,m)
+	var dodged=defense in ["dodge","teleport"]
+	var result=attack_damage(h,e,m,1,spread) if not dodged else [0,false]
+	var dmg=result[0]
+	if e.armor_until>elapsed and not dodged:
+		dmg=max(1,floori(dmg/2.0))
+	dmg=apply_block_damage(e,dmg,defense)
+	var before=e.hp
+	e.hp=maxf(0,before-dmg)
+	var actual=before-e.hp
+	combat_event("hit",{"attacker":h.id,"target":e.id,"x":e.x,"y":e.y,"damage":actual,"defense":defense,"effect":m.effect,"skill":h.basic_id if skill_id=="" else skill_id,"from_x":h.x,"from_y":h.y,"critical":result[1],"type":m.type,"effectiveness":effectiveness(m.type,e.type)})
+	if dodged:
+		return {"damage":0,"connected":false}
 	xp(h,{"krystal":2,"liz":2,"vikki":1,"yuina":1,"tenma":2,"cory":2,"matt":2,"james":1}[h.id])
 	posture(h,"hit")
-	if e.hp <= 0:
+	if e.hp<=0:
 		kill_enemy(h,e)
-	elif m.get("bleed_chance",0)>0 and rng.random()<m.bleed_chance/100.0:
-		e.merge({"bleed_until":elapsed+m.bleed_duration,"bleed_at":elapsed+1.0,"bleed":m.bleed,"bleed_owner":h.id},true)
-		status_event(e,"Ferido")
-	if e.hp>0 and m.get("weaken",0)>0:
-		e.weaken = m.weaken
-		e.weaken_until = elapsed+m.duration
-	return actual
+	else:
+		if m.get("bleed_chance",0)>0 and rng.random()<m.bleed_chance/100.0:
+			e.merge({"bleed_until":elapsed+m.bleed_duration,"bleed_at":elapsed+1.0,"bleed":m.bleed,"bleed_owner":h.id},true)
+			status_event(e,"Ferido")
+		if m.get("weaken",0)>0:
+			e.weaken=m.weaken
+			e.weaken_until=elapsed+m.duration
+		apply_dot_effects(e,m,h)
+	return {"damage":actual,"connected":true}
 
 func interrupt(unit,is_hero,record=true):
 	if unit.intent.is_empty() and (not is_hero or unit.channel.is_empty()):
@@ -645,12 +772,11 @@ func heal_recent(h,limit):
 func hurt(h,dmg,attacker=null,move=null,crit=false):
 	if h.hp<=0 or h.slot==null:
 		return 0
-	if h.passive=="teleport" and rng.random()<0.02*h.level:
-		status_event(h,"Teletransporte")
-		xp(h,4)
-		posture(h,"evade")
-		apply_strain(h)
+	var defense=defend(h,move) if move!=null else ""
+	if defense in ["dodge","teleport"]:
+		combat_event("hit",{"attacker":attacker.id if attacker!=null else null,"target":h.id,"x":h.x,"y":h.y,"damage":0,"defense":defense,"effect":move.effect,"skill":attacker.basic_id if attacker!=null else "","from_x":attacker.x if attacker!=null else h.x,"from_y":attacker.y if attacker!=null else h.y,"critical":false,"type":move.type,"effectiveness":1})
 		return 0
+	dmg=apply_block_damage(h,dmg,defense)
 	var barrier = min(h.shield,dmg)
 	var remaining = dmg-barrier
 	var y = heroes.yuina
@@ -659,6 +785,8 @@ func hurt(h,dmg,attacker=null,move=null,crit=false):
 		posture(y,"prevent")
 		for unit in ([h] if h.id==y.id else [h,y]):
 			status_event(unit,"Premonição")
+		if defense=="block":
+			status_event(h,"Bloqueio")
 		event("Yuina: Premonição protegeu "+h.name+"!")
 		apply_strain(y)
 		return 0
@@ -684,7 +812,7 @@ func hurt(h,dmg,attacker=null,move=null,crit=false):
 		tactics.feedback_damage+=actual
 	if actual>0:
 		h.damage_history.append([elapsed,actual])
-	combat_event("hit",{"attacker":attacker.id if attacker!=null else null,"target":h.id,"x":h.x,"y":h.y,"damage":actual,"effect":move.effect if move!=null else "impact","skill":attacker.basic_id if attacker!=null else "","from_x":attacker.x if attacker!=null else h.x,"from_y":attacker.y if attacker!=null else h.y,"critical":crit,"type":move.type if move!=null else D.PHYSICAL,"effectiveness":effectiveness(move.type,h.type) if move!=null else 1})
+	combat_event("hit",{"attacker":attacker.id if attacker!=null else null,"target":h.id,"x":h.x,"y":h.y,"damage":actual,"defense":defense,"effect":move.effect if move!=null else "impact","skill":attacker.basic_id if attacker!=null else "","from_x":attacker.x if attacker!=null else h.x,"from_y":attacker.y if attacker!=null else h.y,"critical":crit,"type":move.type if move!=null else D.PHYSICAL,"effectiveness":effectiveness(move.type,h.type) if move!=null else 1})
 	if actual>0 and h.id=="vikki":
 		xp(h,max(1,int(actual/3.0)))
 		posture(h,"hurt")
@@ -694,6 +822,8 @@ func hurt(h,dmg,attacker=null,move=null,crit=false):
 		drop_sword(h)
 	if h.hp>0 and move!=null and actual>0 and move.get("status_chance",0)>0 and rng.random()<move.status_chance/100.0:
 		add_status(h,move.status_name,move.status_duration)
+	if h.hp>0 and move!=null and actual>0:
+		apply_dot_effects(h,move,attacker)
 	return actual
 
 func recoil(h,pct):
@@ -843,8 +973,14 @@ func resolve_hero(h):
 			actual=power
 			a.buff=power
 			a.buff_until=elapsed+duration
+		var cleaned=false
 		if s.get("cleanse",false) and not a.negative.is_empty():
 			a.negative={}
+			a.dots={}
+			cleaned=true
+		elif s.get("cleanse_dot",false):
+			cleaned=cleanse_dots(a)
+		if cleaned:
 			sync_protection()
 			status_event(a,"Purificado")
 			actual=max(actual,1)
@@ -856,7 +992,12 @@ func resolve_hero(h):
 		if kind=="dome":
 			protect(h,s.barrier,s.get("shield_time",4))
 		for e in targets:
-			var actual=hit(h,e,s,1,targets.size()>1,mid) if power>0 else 0
+			var contact=hit(h,e,s,1,targets.size()>1,mid) if power>0 else {"damage":0,"connected":defend(e,s,false)!="dodge"}
+			if not contact.connected:
+				if power==0:
+					status_event(e,"Esquiva")
+				continue
+			var actual=contact.damage
 			if e.hp<=0:
 				continue
 			if kind in ["slow","stun","knockback","dome"]:
@@ -891,8 +1032,8 @@ func update_traps():
 		posture(owner,"trap")
 		status_event(targets[0],"Armadilha!")
 		for e in targets:
-			hit(owner,e,s,1,targets.size()>1,"trap")
-			if e.hp>0:
+			var contact=hit(owner,e,s,1,targets.size()>1,"trap")
+			if e.hp>0 and contact.connected:
 				enemy_control(owner,e,s)
 
 func enemy_target(e,nearby):
@@ -1119,6 +1260,7 @@ func _integrate():
 		var row=pending.pop_front()
 		spawn(row[2],row[1])
 	for h in heroes.values():
+		update_dots(h)
 		sync_shield(h)
 		if not h.fallen and h.id in ["vikki","james"] and h.channel.get("mode","")!="breath":
 			h.shin=minf(D.SHIN_MAX,h.shin+STEP*D.SHIN_REGEN)
@@ -1136,6 +1278,7 @@ func _integrate():
 					posture(h,"support")
 	sync_protection()
 	for e in enemies:
+		update_dots(e)
 		if e.hp>0 and e.bleed_until>=elapsed and e.bleed_owner!=null and elapsed+0.000001>=e.bleed_at:
 			e.bleed_at+=1.0
 			var owner_hero=heroes[e.bleed_owner]

@@ -4,7 +4,7 @@ const E=preload("res://core/engine.gd")
 const D=preload("res://core/data.gd")
 const MapUI=preload("res://ui/battle_map.gd")
 const SkillTile=preload("res://ui/skill_tile.gd")
-const RELEASE="3.4.0"
+const RELEASE="3.5.0"
 const HERO_IDS=["krystal","liz","vikki","yuina","tenma","cory","matt","james"]
 const APPROVED_PORTRAITS={"matt":preload("res://assets/portraits/matt.webp"),"james":preload("res://assets/portraits/james.webp"),"tenma":preload("res://assets/portraits/tenma.webp"),"cory":preload("res://assets/portraits/cory.webp"),"krystal":preload("res://assets/portraits/krystal.webp"),"liz":preload("res://assets/portraits/liz.webp"),"vikki":preload("res://assets/portraits/vikki.webp"),"yuina":preload("res://assets/portraits/yuina.webp")}
 const TYPES={"Físico":Color("#f0ad96"),"Energia":Color("#72e6ce"),"Místico":Color("#c8a6ff")}
@@ -418,6 +418,14 @@ func resource_text(h):
 		"matt": return ("Espadas no chão: "+", ".join(PackedStringArray(h.dropped_swords.keys())) if not h.dropped_swords.is_empty() else "Espadas disponíveis")
 	return ""
 
+func defense_text(unit):
+	return "Esquiva %.1f%% · Bloqueio %.1f%%"%[g.defense_chance(unit,"dodge"),g.defense_chance(unit,"block")]
+
+func state_label(unit,name):
+	if name=="Veneno":
+		return "Veneno · próximo pulso %.1f%% PV · até purificação"%g.dot_percent(unit,name)
+	return name+" · "+D.STATUS_DESC.get(name,"")+" · %.1f s"%maxf(0,unit.negative[name]-g.elapsed)
+
 func skill_resource_text(sk):
 	var resource=sk.get("resource","")
 	var label={"ammo":"balas","shin":"Shin","magic":"Magia"}.get(resource,"")
@@ -426,6 +434,16 @@ func skill_resource_text(sk):
 		value+=" · Estresse: 8 s de descanso; repetição: 2%, 4%, 8%... dos PV e +1 s a cada nível"
 	if sk.get("sword",false):
 		value+=" · Espada recuperável"
+	if sk.get("burn_chance",0)>0:
+		value+=" · %.0f%% Queimadura (%.1f s)"%[sk.burn_chance,sk.burn_duration]
+	if sk.get("poison_chance",0)>0:
+		value+=" · %.0f%% Veneno progressivo"%sk.poison_chance
+	if sk.get("ignore_dodge",false):
+		value+=" · Ignora Esquiva"
+	if sk.get("ignore_block",false):
+		value+=" · Ignora Bloqueio"
+	if sk.get("cleanse_dot",false):
+		value+=" · Purifica Queimadura e Veneno"
 	return value
 
 func tap_ritual():
@@ -609,7 +627,10 @@ func refresh():
 	if not inspected.is_empty():
 		var e=inspected[0]
 		enemy_hint.text=e.name+" · "+("Preparando "+e.intent.label+" (%.1f s)"%maxf(0,e.intent.end-g.elapsed) if not e.intent.is_empty() else "Em avanço")
+		enemy_hint.text+=" · PV %.1f/%d · "%[e.hp,e.hp_max]+defense_text(e)
 		var states=[]
+		for name in e.dots:
+			states.append(state_label(e,name))
 		if e.armor_until>g.elapsed:states.append("Blindagem: −50% dano")
 		if e.control_at>g.elapsed and e.stun<=g.elapsed:states.append("Resiste a controle")
 		if e.stun>g.elapsed:states.append("Atordoado")
@@ -637,13 +658,13 @@ func refresh():
 		var h=g.heroes[selected]
 		dock_header.text=h.name+" · Nv. "+str(h.level)+" · "+h.type
 		dock_header.add_theme_color_override("font_color",TYPES[h.type])
-		dock_hp.text="PV %d/%d  ·  Barreira %d  ·  Retidos %d/4"%[h.hp,h.hp_max,h.shield,g.count_blocked(h)]
+		dock_hp.text="PV %.1f/%d  ·  Barreira %.1f  ·  Retidos %d/4"%[h.hp,h.hp_max,h.shield,g.count_blocked(h)]
 		dock_resource.text=resource_text(h)
 		var channel_mode=h.channel.get("mode","")
 		ritual_button.visible=channel_mode in ["ritual","breath"]
 		ritual_button.text="Acelerar Fôlego" if channel_mode=="breath" else "Acelerar ritual + Magia"
 		ritual_button.disabled=not ritual_button.visible or g.elapsed+0.000001<h.channel.get("tap_at",0) or (channel_mode=="ritual" and h.magic>=D.MAGIC_MAX)
-		dock_passive.text=D.PASSIVES[h.passive][0]+" · "+g.passive_note(h)+(" · "+", ".join(PackedStringArray(h.negative.keys())) if not h.negative.is_empty() else "")
+		dock_passive.text=D.PASSIVES[h.passive][0]+" · "+g.passive_note(h)+" · "+defense_text(h)+(" · "+", ".join(PackedStringArray(h.negative.keys())) if not h.negative.is_empty() else "")
 		dock_quote.text=last_quote
 		if not h.intent.is_empty():
 			dock_quote.text="Preparando %s · %.1f s"%[h.intent.label,maxf(0,h.intent.end-g.elapsed)]
@@ -755,11 +776,11 @@ func show_sheet(hid):
 	bio.add_child(label_text("Postura: "+h.posture+" — "+h.posture_desc+" · "+posture_text(hid),16,Color("#b1d1d4")))
 	bio.add_child(label_text(resource_text(h),16,Color("#f7d58b")))
 	for state in h.negative:
-		bio.add_child(label_text(state+" · "+D.STATUS_DESC.get(state,"")+" · %.1f s"%maxf(0,h.negative[state]-g.elapsed),15))
+		bio.add_child(label_text(state_label(h,state),15))
 	var stats=GridContainer.new()
 	stats.columns=3
 	modal_content.add_child(stats)
-	for row_data in [["PV","%d/%d"%[h.hp,h.hp_max]],["Nível",str(h.level)],["Impacto",str(E.effective_stat(h,"impact"))],["Armadura",str(E.effective_stat(h,"armor"))],["Poder",str(E.effective_stat(h,"power"))],["Escudo",str(E.effective_stat(h,"ward"))],["Velocidade",str(E.effective_stat(h,"speed"))],["Pontos base","500"],["EXP","MAX" if h.level>=D.MAX_LEVEL else "%d/%d"%[h.xp,g.threshold(h)]],["Bloqueio",str(g.count_blocked(h))+"/4"],["Barreira",str(h.shield)],["Estado","Morto" if h.fallen else ("Em campo" if h.slot!=null else "Reserva")]]:
+	for row_data in [["PV","%.1f/%d"%[h.hp,h.hp_max]],["Nível",str(h.level)],["Impacto",str(E.effective_stat(h,"impact"))],["Armadura",str(E.effective_stat(h,"armor"))],["Poder",str(E.effective_stat(h,"power"))],["Escudo",str(E.effective_stat(h,"ward"))],["Velocidade",str(E.effective_stat(h,"speed"))],["Pontos base","500"],["EXP","MAX" if h.level>=D.MAX_LEVEL else "%d/%d"%[h.xp,g.threshold(h)]],["Retenção",str(g.count_blocked(h))+"/4"],["Esquiva","%.1f%% / %.1f%%"%[g.defense_chance(h,"dodge"),g.defense_chance(h,"dodge",true)]],["Bloqueio","%.1f%% / %.1f%%"%[g.defense_chance(h,"block"),g.defense_chance(h,"block",true)]],["Barreira","%.1f"%h.shield],["Estado","Morto" if h.fallen else ("Em campo" if h.slot!=null else "Reserva")]]:
 		var cell=card(stats)
 		var val=label_text(row_data[1],22,Color("#eaf9f7"))
 		val.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -767,6 +788,7 @@ func show_sheet(hid):
 		var lab=label_text(row_data[0],14,Color("#a3bfc8"))
 		lab.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		cell.add_child(lab)
+	modal_content.add_child(label_text("Esquiva e Bloqueio: chance atual / base. Cada defesa bem-sucedida reduz ambas à metade por 1 s; Bloqueio corta 2/3 do dano, não os efeitos.",14,Color("#a3bfc8")))
 	var panel=card(modal_content)
 	panel.add_child(label_text("Aprimoramento · "+D.PASSIVES[h.passive][0],22,Color("#f1d48e")))
 	panel.add_child(label_text(D.PASSIVES[h.passive][1],17))

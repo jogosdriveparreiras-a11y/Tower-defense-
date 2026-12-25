@@ -1,4 +1,4 @@
-# Gakko Chikara TD — 3.4.0
+# Gakko Chikara TD — 3.5.0
 
 Os valores numéricos são adaptações para TD, não a transcrição das fichas do RPG.
 
@@ -503,3 +503,22 @@ Custo de Iniciativa por uso = custo original de 1★ + 0,5 × (estrelas − 1). 
 Cory e Yuina: uso seguro inicia Estresse 1 por 8 s. Repetir antes do prazo passa a Estresse 2, causa 2% dos PV máximos (arredondamento para cima) e reinicia o prazo com 9 s. Novas repetições dobram o dano (4%, 8%, 16%, 32%, 64%...) e acrescentam 1 s. Após completar o descanso, o estresse volta a 0. Afeta usos manuais e passivos efetivamente resolvidos, incluindo Premonição; não impede deliberadamente o uso antes do prazo. O temporal de cura não é vidência. Indicador no mapa e na ficha mostra estresse/tempo e risco do próximo uso.
 
 James: Fôlego (Energia/Poder, alvo próprio, canalizável, inicial 1★). Recupera 2/2,5/3/3,5/4 de Shin por segundo de progresso, durante 6 s, total 12/15/18/21/24, limitado ao Shin faltante. Recarga base 14/13/12/11/10 s e preparo de 0,4 s. Cada clique durante Fôlego adianta 0,6 s de progresso, com intervalo mínimo de 0,4 s; não existe bônus adicional de Shin por clique. A recuperação natural de Shin é suspensa apenas durante Fôlego para manter o total da técnica independente do tempo real de canalização. O restante dos recursos mantém as regras de 3.3.0.
+
+## Esquiva, Bloqueio e dano contínuo (3.5.0)
+
+Retenção continua limitando cada herói a quatro inimigos melee. Esquiva evita golpe e seus efeitos; se falhar, Bloqueio reduz o dano a um terço, sem diminuir a intensidade, duração ou chance de efeitos de um golpe que causar dano. Manobras podem ignorar cada teste separadamente. Barreira absorve dano depois dos testes. A cada sucesso de qualquer das duas defesas, ambas as chances são multiplicadas por 0,5, cumulativamente; restauram-se após 1 s sem sucesso. As fichas mostram chance atual e base. Não são adicionadas aos seis atributos base de 500 pontos.
+
+| Herói | Esquiva | Bloqueio |
+|---|---:|---:|
+| Krystal | 15% | 10% |
+| Liz | 10% | 5% |
+| Vikki | 5% | 35% |
+| Yuina | 30% | 8% |
+| Tenma | 18% | 15% |
+| Cory | 20% (+2 pontos percentuais por nível pelo Teletransporte) | 8% |
+| Matt | 12% | 28% |
+| James | 18% | 25% |
+
+Zangões: batedor 3/0%, combate 2/5%, chicote 5/3%, atirador 5/0%, pesado 0/15%, jato 8/0%, elite 10/20%, chefe 3/25%.
+
+Queimadura: 5% dos PV máximos por segundo; Impacto ×0,75; duração por manobra/estrela. Cúpula de Fogo: 3/3/4/4/5 s; Vikki's Cannon: 3/4/5/6/7 s. Canhão inimigo: 20% de chance, 3 s. Veneno: 1%, 1,5%, 2%, ... dos PV máximos a cada segundo; dura até purificação; reaplicações não restauram nem duplicam a progressão. Ambos continuam na reserva, não são ataques novos e não acionam defesas ou barreiras. Shuriken Envenenada (Yuina e Tenma) envenena ao conectar; Lâmina de elite tem 12% de chance. Cura Yin-Yang purifica ambos; outras manobras de purificação também. Danos fracionários são mantidos no motor.

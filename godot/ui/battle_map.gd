@@ -77,8 +77,14 @@ func update_battle():
 			var text=ev.get("label","")
 			var color=Color("#6dffb7")
 			if ev.kind=="hit":
-				text="Bloqueado" if ev.damage==0 else "−%d%s"%[ev.damage,"!" if ev.critical else ""]
-				color=Color("#fff2b0") if ev.critical else (Color("#ff8079") if ev.effectiveness>1 else Color("#aacfe7"))
+				var defense=ev.get("defense","")
+				if defense in ["dodge","teleport"]:
+					text="Esquiva" if defense=="dodge" else "Esquiva (TP)"
+				elif defense=="block":
+					text="Bloqueio · −%.1f"%ev.damage
+				else:
+					text="Barreira" if ev.damage==0 else "−%.1f%s"%[ev.damage,"!" if ev.critical else ""]
+				color=Color("#9ff9df") if defense in ["dodge","teleport","block"] else (Color("#fff2b0") if ev.critical else (Color("#ff8079") if ev.effectiveness>1 else Color("#aacfe7")))
 			pops.append({"x":ev.x,"y":ev.y,"text":text,"color":color,"age":-delay,"kind":ev.kind,"effect":ev.get("effect","impact")})
 	for h in g.heroes.values():
 		var ready=g.ready_hero(h)
@@ -171,6 +177,10 @@ func _draw():
 		draw_rect(Rect2(p+Vector2(-width/2,-extent.y*0.53),Vector2(width,5*scale_factor)),Color("#17202c"))
 		draw_rect(Rect2(p+Vector2(-width/2,-extent.y*0.53),Vector2(width*e.hp/float(e.hp_max),5*scale_factor)),Color("#fb727c"))
 		draw_circle(p+Vector2(extent.x*0.33,-extent.y*0.38),3.6*scale_factor,TYPES.get(e.type,Color.WHITE))
+		if g.has_status(e,"Queimadura"):
+			draw_arc(p,extent.x*0.48,animation_clock*4,animation_clock*4+PI,30,Color("#ff763a"),3,true)
+		if g.has_status(e,"Veneno"):
+			draw_arc(p,extent.x*0.52,-animation_clock*3,-animation_clock*3+PI,30,Color("#bb75ff"),3,true)
 		if e.slow>g.elapsed:
 			draw_arc(p,extent.x*0.40,0,PI,22,Color("#90d4ff"),2,true)
 		if e.weaken_until>g.elapsed:
@@ -208,6 +218,10 @@ func _draw():
 			draw_circle(p+Vector2(22,-28)*scale_factor,5*scale_factor,Color("#80ff9d"))
 		if not h.negative.is_empty():
 			draw_circle(p+Vector2(-22,-27)*scale_factor,5*scale_factor,Color("#ffcb65"))
+		if g.has_status(h,"Queimadura"):
+			draw_arc(p,35*scale_factor,animation_clock*4,animation_clock*4+PI,30,Color("#ff763a"),3,true)
+		if g.has_status(h,"Veneno"):
+			draw_arc(p,39*scale_factor,-animation_clock*3,-animation_clock*3+PI,30,Color("#bb75ff"),3,true)
 		if h.strain_until>g.elapsed:
 			var stress_color=Color("#ffc35c") if h.strain_level<=2 else Color("#ff6258")
 			draw_arc(p,34*scale_factor,-PI/2,-PI/2+TAU*clampf((h.strain_until-g.elapsed)/(D.STRAIN_WINDOW+h.strain_level-1),0,1),32,stress_color,2,true)
@@ -320,7 +334,7 @@ const FX_PROFILES={
 	"pistol":"bullet","inferner":"heavy_bullet","trap":"trap","rescue":"shield",
 	"arrow":"arrow","solar":"solar_arrow","paralysis":"rune","hercules":"buff","voodoo":"curse","ritual":"rune",
 	"wrestle":"fist","swing":"throw","dome":"fire_dome","deathlock":"grapple","cannon":"fireball",
-	"shuriken":"shuriken","vision":"shield","premonition":"time_rune","rewind":"heal",
+	"shuriken":"shuriken","venom":"shuriken","vision":"shield","premonition":"time_rune","rewind":"heal",
 	"push":"psychic","forcefield":"shield","telekinesis":"psychic","crush":"shockwave",
 	"kick":"kick","fuzilar":"energy_bolt","remote":"teleport","evacuate":"teleport",
 	"slash":"slash","katana":"red_slash","repulsion":"dark_slash","life":"life_slash","drake":"red_slash",

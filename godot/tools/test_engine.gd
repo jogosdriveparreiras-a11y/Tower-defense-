@@ -273,5 +273,58 @@ func _initialize():
 	mtest.add_status(m,"Pânico",2)
 	assert(mtest.disabled(m))
 	assert(mtest.initiative_trace.size()==mtest.drago_trace.size())
+	# Defense reactions: distinct checks, shared one-second fatigue, full secondary effects.
+	var df=E.new(42)
+	assert(df.place_hero("S1","yuina"))
+	var y=df.heroes.yuina
+	df.spawn("guard","oeste")
+	var bee=df.enemies[-1]
+	bee.dodge=100
+	bee.block=100
+	var ven=E.rank_skill(D.SKILLS.venom,1)
+	var prev=bee.hp
+	assert(not df.hit(y,bee,ven,1,false,"venom").connected and bee.hp==prev and not df.has_status(bee,"Veneno"))
+	assert(df.defense_chance(bee,"dodge")==50 and df.defense_chance(bee,"block")==50)
+	df.register_defense(bee,"block")
+	assert(df.defense_chance(bee,"dodge")==25 and df.tactics.max_defense_chain==2)
+	df.elapsed=1.01
+	assert(df.defense_chance(bee,"dodge")==100)
+	bee.dodge=0
+	assert(df.hit(y,bee,ven,1,false,"venom").connected and df.has_status(bee,"Veneno"))
+	assert(df.tactics.enemy_blocks==2 and df.tactics.enemy_block_prevented>0)
+	assert(df.defend(bee,{"ignore_dodge":true,"ignore_block":true})=="")
+	bee.hp_max=100
+	bee.hp=100
+	df.elapsed+=1
+	df.update_dots(bee)
+	assert(is_equal_approx(bee.hp,99))
+	df.elapsed+=1
+	df.update_dots(bee)
+	assert(is_equal_approx(bee.hp,97.5))
+	assert(not df.apply_dot(bee,"Veneno",0,y))
+	df.elapsed+=1
+	df.update_dots(bee)
+	assert(is_equal_approx(bee.hp,95.5))
+	assert(df.cleanse_dots(bee) and not df.has_status(bee,"Veneno"))
+	var raw=E.effective_stat(bee,"impact")
+	df.apply_dot(bee,"Queimadura",2,y)
+	assert(absi(E.effective_stat(bee,"impact")-roundi(raw*0.75))<=1)
+	df.elapsed+=1
+	df.update_dots(bee)
+	assert(is_equal_approx(bee.hp,90.5))
+	df.elapsed+=1
+	df.update_dots(bee)
+	assert(is_equal_approx(bee.hp,85.5) and not df.has_status(bee,"Queimadura"))
+	assert(E.effective_stat(bee,"impact")==raw)
+	y.dodge=0
+	y.block=100
+	var whip=E.rank_skill(D.SKILLS.enemy_whip,1).duplicate(true)
+	whip.merge({"status_chance":100,"status_name":"Confusão","status_duration":3},true)
+	assert(is_equal_approx(df.hurt(y,30,bee,whip),10))
+	assert(df.has_status(y,"Confusão") and df.tactics.hero_blocks==1)
+	assert(is_equal_approx(y.negative["Confusão"]-df.elapsed,3))
+	df.elapsed+=1.01
+	df.protect(y,7,5)
+	assert(is_equal_approx(df.hurt(y,30,bee,whip),3) and y.shield==0)
 	print("ENGINE_TEST_OK")
 	quit()

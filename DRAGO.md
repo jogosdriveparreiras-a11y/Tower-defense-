@@ -77,3 +77,7 @@ Campos complementares: `initiativeTrace` contém [segundo de amostra, Iniciativa
 ## Estrelas, estresse e Fôlego (3.4.0)
 
 A suíte `gakko-stress-v6` mantém as oito estratégias e sementes; adapta escolhas e ações à recuperação fixa de Shin, estresse cumulativo e custo por estrela. Sem alteração das 11 dimensões. Adiciona contadores `breath_taps`, `breath_shin` (Shin efetivamente restaurado por Fôlego), `strain_events` (repetições que causam dano) e `max_stress` (máximo atingido por Cory ou Yuina na run). Os resultados de v5 permanecem separados. As comparações entre suítes são descritivas, pois políticas e regras mudaram.
+
+## Defesas e dano contínuo (3.5.0)
+
+Suíte `gakko-defense-v7`, oito políticas × 100 sementes. Registra as esquivas/bloqueios dos heróis e inimigos, os PV evitados por bloqueios, o pico de defesas consecutivas, aplicações e dano de Queimadura e Veneno em cada lado. As políticas táticas passam a valorizar alvos ainda não envenenados e com tempo de percurso, purificação de estados e manobras que ignoram as defesas. Protocolo DRAGO inalterado. Comparações entre suítes não isolam o efeito das regras.

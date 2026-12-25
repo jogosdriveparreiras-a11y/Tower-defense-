@@ -1,6 +1,6 @@
-import { CURRENT_RELEASE,RELEASES } from "./lib/drago-version.js?v=3.4.0";
-import { sanitizeRecord } from "./lib/drago-record.js?v=3.4.0";
-import { summarizeVersions } from "./lib/drago-metrics.js?v=3.4.0";
+import { CURRENT_RELEASE,RELEASES } from "./lib/drago-version.js?v=3.5.0";
+import { sanitizeRecord } from "./lib/drago-record.js?v=3.5.0";
+import { summarizeVersions } from "./lib/drago-metrics.js?v=3.5.0";
 const API_URL=new URL("/api/drago",location.href).href;
 const PREFIX="frostguard:drago:run:";
 const root=document.getElementById("drago-dashboard"),status=document.getElementById("drago-status");
@@ -145,7 +145,7 @@ function render(data){
         value.style.cssText="padding:6px;border-bottom:1px solid var(--border);min-width:100px";
       }
     }
-    element("p","Compare apenas colunas do mesmo protocolo e da mesma suíte. A versão 3.4.0 inclui custo por estrela, Fôlego e estresse cumulativo; 3.3.0 usa políticas de recursos individuais; 3.2.0 usa políticas de Iniciativa; 3.1.0 usa tempo contínuo; FrostGuard pertence a outra suíte. Diferenças entre suítes não isolam o efeito das regras.",wrap);
+    element("p","Compare apenas colunas do mesmo protocolo e da mesma suíte. A versão 3.5.0 inclui Esquiva, Bloqueio, Queimadura e Veneno; 3.4.0 inclui custo por estrela, Fôlego e estresse cumulativo; 3.3.0 usa políticas de recursos individuais; 3.2.0 usa políticas de Iniciativa; 3.1.0 usa tempo contínuo; FrostGuard pertence a outra suíte. Diferenças entre suítes não isolam o efeito das regras.",wrap);
   }
   for(const v of [...data.versions].reverse()){
     const panel=element("section",undefined,root);panel.className="hero-card";
@@ -165,6 +165,11 @@ function render(data){
     if(v.tactics?.ammo_spent!==undefined){
       const t=v.tactics;
       element("p","Recursos por run · Balas "+fmt(t.ammo_spent)+" · Shin "+fmt(t.shin_spent)+" · Magia "+fmt(t.magic_spent)+" · Magia recuperada "+fmt(t.magic_restored)+" · Sobrecarga PV "+fmt(t.strain_damage)+" · Retorno de barreira PV "+fmt(t.feedback_damage)+" · Espadas perdidas/recuperadas "+fmt(t.swords_lost)+"/"+fmt(t.swords_recovered)+" · I desperdiçada no teto "+fmt(t.initiative_wasted),panel);
+    }
+    if(v.tactics?.hero_dodges!==undefined){
+      const t=v.tactics;
+      element("p","Defesas por run · Heróis: "+fmt(t.hero_dodges)+" esquivas / "+fmt(t.hero_blocks)+" bloqueios · Zangões: "+fmt(t.enemy_dodges)+" esquivas / "+fmt(t.enemy_blocks)+" bloqueios · Dano evitado: "+fmt(t.hero_block_prevented)+" / "+fmt(t.enemy_block_prevented),panel);
+      element("p","Danos de status (heróis / Zangões) · Queimadura "+fmt(t.burn_damage_hero)+" / "+fmt(t.burn_damage_enemy)+" · Veneno "+fmt(t.poison_damage_hero)+" / "+fmt(t.poison_damage_enemy)+" · Aplicações: "+fmt(t.burn_applications)+" / "+fmt(t.poison_applications)+" · Pico de defesas consecutivas "+fmt(t.max_defense_chain),panel);
     }
     if(v.tactics?.breath_shin!==undefined){
       const t=v.tactics;

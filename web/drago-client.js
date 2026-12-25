@@ -1,6 +1,6 @@
-import { CURRENT_RELEASE,RELEASES } from "./lib/drago-version.js?v=3.1.3";
-import { sanitizeRecord } from "./lib/drago-record.js?v=3.1.3";
-import { summarizeVersions } from "./lib/drago-metrics.js?v=3.1.3";
+import { CURRENT_RELEASE,RELEASES } from "./lib/drago-version.js?v=3.1.4";
+import { sanitizeRecord } from "./lib/drago-record.js?v=3.1.4";
+import { summarizeVersions } from "./lib/drago-metrics.js?v=3.1.4";
 const API_URL=new URL("/api/drago",location.href).href;
 const PREFIX="frostguard:drago:run:";
 const root=document.getElementById("drago-dashboard"),status=document.getElementById("drago-status");
@@ -128,6 +128,11 @@ function fmt(v){
 function render(data){
   root.replaceChildren();
   lastSummary=data;
+  if(data.source==="synthetic"){
+    for(const release of [...RELEASES].reverse().filter(r=>r.benchmarkReference)){
+      element("p",release.version+" · Alteração visual, sem novas simulações. Referência de regras: "+release.benchmarkReference+" (dados não duplicados).",root);
+    }
+  }
   if(data.versions.length>1){
     const wrap=element("div",undefined,root);wrap.style.cssText="overflow-x:auto;margin:12px 0";
     const t=element("table",undefined,wrap);t.style.cssText="border-collapse:collapse;font-size:12px;min-width:100%";

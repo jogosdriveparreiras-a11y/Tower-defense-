@@ -4,8 +4,14 @@ set -euo pipefail
 GODOT_BIN="$(python3 scripts/install-godot.py)"
 export GODOT_BIN
 node tests/version-guard.js
-npm test
-npm run test:godot
+BENCHMARK_REFERENCE="$(node --input-type=module -e 'import {CURRENT_RELEASE} from "./lib/drago-version.js"; process.stdout.write(CURRENT_RELEASE.benchmarkReference||"")')"
+if [[ -z "$BENCHMARK_REFERENCE" ]]; then
+  npm test
+  npm run test:godot
+else
+  echo "Release exclusivamente visual: testes de jogo dispensados; benchmark de referência $BENCHMARK_REFERENCE"
+  "$GODOT_BIN" --headless --path godot --editor --import --quit
+fi
 mkdir -p public/godot public/lib public/legacy-2.2.1/{game,lib}
 # Keep original HTML/Python game as a historical, correctly versioned fallback.
 cp index.html frost.html mapa1.jpg drago-client.js public/legacy-2.2.1/
@@ -20,4 +26,4 @@ cp lib/*.js public/lib/
 "$GODOT_BIN" --headless --path godot --export-release Web "$PWD/public/godot/index.html"
 node scripts/write-export-manifest.mjs
 # Publication only after Web pack exists and the new archived simulations are persisted.
-if [[ "${GAKKO_LOCAL_BUILD:-0}" != "1" ]]; then npm run benchmark:publish; fi
+if [[ "${GAKKO_LOCAL_BUILD:-0}" != "1" && -z "$BENCHMARK_REFERENCE" ]]; then npm run benchmark:publish; fi

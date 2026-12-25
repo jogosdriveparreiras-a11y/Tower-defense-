@@ -46,7 +46,7 @@ async function readJSON(path){
   return JSON.parse(await new Response(f.stream).text());
 }
 async function labSummaries(){
-  const values=await Promise.all(RELEASES.map(async release=>{
+  const values=await Promise.all(RELEASES.filter(release=>!release.benchmarkReference).map(async release=>{
     const suite=release.suite||"frost-bench-v1";
     const r=await readJSON(LAB_PREFIX+suite+"/"+release.version+"/summary.json");
     if(!r)return null;
@@ -86,6 +86,7 @@ export default async function handler(req,res){
     if(typeof archive==="string"){
       const release=RELEASES.find(r=>r.version===archive);
       if(!release)return res.status(404).json({error:"Versão desconhecida"});
+      if(release.benchmarkReference)return res.status(404).json({error:"Release visual sem simulação própria",benchmarkReference:release.benchmarkReference});
       const f=await get(LAB_PREFIX+(release.suite||"frost-bench-v1")+"/"+archive+"/runs.jsonl.gz",{access:"private",useCache:false});
       if(!f||f.statusCode!==200||!f.stream)return res.status(404).json({error:"Arquivo ainda indisponível"});
       res.setHeader("Content-Type","application/gzip");

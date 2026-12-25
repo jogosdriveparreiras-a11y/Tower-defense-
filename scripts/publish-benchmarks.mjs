@@ -22,8 +22,10 @@ if(local)mkdirSync(out,{recursive:true});
 try{
   // First release and current release share the exact same combat engine. For past
   // releases with a different hash, require their archived result; never repurpose this engine.
-  // Always calculate the current version on a new release and persist BEFORE publication.
+  // Visual releases have no synthetic sample. Only releases requiring their own benchmark are archived.
   for(const release of RELEASES){
+    if(release.benchmarkReference){console.log(`Benchmark dispensado: ${release.version} (referência ${release.benchmarkReference}; sem novas partidas)`);continue;}
+    if(local&&release.version!==CURRENT_RELEASE.version)continue;
     const suite=release.suite||FROST;
     const original=suites[suite];if(!original)throw Error("Suite não reconhecida: "+suite);
     const selected=release.engine==="godot"&&suite===GAKKO?{...original,script:"scripts/simulate-godot.py"}:original;

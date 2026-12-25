@@ -1,4 +1,4 @@
-# Gakko Chikara TD — 3.1.0
+# Gakko Chikara TD — 3.1.1
 
 Os valores numéricos são adaptações para TD, não a transcrição das fichas do RPG.
 
@@ -460,3 +460,5 @@ Regras e dados de 2.2.1 portados para Godot com a mesma lógica de combate e pol
 ## Tempo real (3.1.0)
 
 O Godot recebe delta de quadro e integra o combate a cada 200 ms, com interpolação visual independente. A recarga base × 100 / Velocidade tem mínimo 1 s e não é arredondada ao segundo inteiro; a disponibilidade é verificada na integração. Implantação e retorno continuam em 30 s, quatro bloqueios por defensor. Processos por segundo conservam sua cadência. As cartas de evolução ficam sobre o mapa em uma linha com retrato do dono e efeito/atributos. Retratos indisponíveis por implantação/recarga são escurecidos. Cada manobra define perfil animado próprio (tiros, flechas, shuriken, cortes, golpes, fogo, ondas, teletransporte, escudos, cura etc.). Projéteis são feedback visual, não modificam a resolução do dano.
+
+3.1.1: o atlas dos oito Zangões foi substituído após aprovação visual. O índice de cada classe continua o mesmo. A arte dos heróis permanece a anterior, aguardando revisão.

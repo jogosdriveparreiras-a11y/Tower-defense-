@@ -4,8 +4,9 @@ const E=preload("res://core/engine.gd")
 const D=preload("res://core/data.gd")
 const MapUI=preload("res://ui/battle_map.gd")
 const SkillTile=preload("res://ui/skill_tile.gd")
-const RELEASE="3.1.1"
+const RELEASE="3.1.2"
 const HERO_IDS=["krystal","liz","vikki","yuina","tenma","cory","matt","james"]
+const APPROVED_PORTRAITS={"matt":preload("res://assets/portraits/matt.webp"),"james":preload("res://assets/portraits/james.webp")}
 const TYPES={"Físico":Color("#f0ad96"),"Energia":Color("#72e6ce"),"Místico":Color("#c8a6ff")}
 const VOICES={"krystal":["Pode deixar comigo.","Pronta para agir."],"liz":["Meu arco solar está pronto.","O ritual foi preparado."],"vikki":["Deixa comigo!","Vamos nessa!"],"yuina":["Eu previ isso.","Eu sei o que fazer."],"tenma":["Eu cuido disso.","Telecinese pronta."],"cory":["É só apontar!","Pronto para saltar!"],"matt":["Fique atrás de mim.","Minha espada está pronta."],"james":["Vou segurar a linha.","O vento está comigo."]}
 const TARGETS={"enemy":"Inimigo","ally":"Aliado (inclui si)","self":"Si","area":"Área do mapa"}
@@ -117,6 +118,8 @@ func card(parent):
 	return vbox(panel)
 
 func atlas(hid):
+	if APPROVED_PORTRAITS.has(hid):
+		return APPROVED_PORTRAITS[hid]
 	var a=AtlasTexture.new()
 	a.atlas=portraits
 	var i=HERO_IDS.find(hid)

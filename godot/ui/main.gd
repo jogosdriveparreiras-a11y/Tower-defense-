@@ -4,7 +4,7 @@ const E=preload("res://core/engine.gd")
 const D=preload("res://core/data.gd")
 const MapUI=preload("res://ui/battle_map.gd")
 const SkillTile=preload("res://ui/skill_tile.gd")
-const RELEASE="3.2.0"
+const RELEASE="3.3.0"
 const HERO_IDS=["krystal","liz","vikki","yuina","tenma","cory","matt","james"]
 const APPROVED_PORTRAITS={"matt":preload("res://assets/portraits/matt.webp"),"james":preload("res://assets/portraits/james.webp"),"tenma":preload("res://assets/portraits/tenma.webp"),"cory":preload("res://assets/portraits/cory.webp"),"krystal":preload("res://assets/portraits/krystal.webp"),"liz":preload("res://assets/portraits/liz.webp"),"vikki":preload("res://assets/portraits/vikki.webp"),"yuina":preload("res://assets/portraits/yuina.webp")}
 const TYPES={"Físico":Color("#f0ad96"),"Energia":Color("#72e6ce"),"Místico":Color("#c8a6ff")}
@@ -32,6 +32,8 @@ var dock
 var dock_header
 var dock_hp
 var dock_passive
+var dock_resource
+var ritual_button
 var dock_quote
 var dock_portrait
 var dock_skills
@@ -207,7 +209,7 @@ func _ready():
 	meter.add_child(initiative_bar)
 	savings_button=btn("Poupar básicos",toggle_savings)
 	savings_button.size_flags_horizontal=Control.SIZE_SHRINK_END
-	savings_button.tooltip_text="Suspende básicos pagos para acumular Iniciativa. Básicos de custo zero continuam."
+	savings_button.tooltip_text="Suspende todos os ataques básicos para acumular Iniciativa. As manobras manuais continuam disponíveis."
 	economy.add_child(savings_button)
 	var tab_row=hbox(main_stack)
 	for name in ["Combate","Elenco","Balanceamento","Config"]:
@@ -235,6 +237,10 @@ func _ready():
 	details.add_child(dock_header)
 	dock_hp=label_text("",15,Color("#93efab"))
 	details.add_child(dock_hp)
+	dock_resource=label_text("",15,Color("#f7d58b"))
+	details.add_child(dock_resource)
+	ritual_button=btn("Acelerar ritual + Magia",tap_ritual)
+	details.add_child(ritual_button)
 	dock_passive=label_text("",14,Color("#a8d5d9"))
 	details.add_child(dock_passive)
 	dock_quote=label_text("",14,Color("#e5d5af"))
@@ -276,6 +282,7 @@ func build_combat():
 	map_view.slot_pressed.connect(on_slot)
 	map_view.enemy_pressed.connect(on_enemy)
 	map_view.area_pressed.connect(on_area)
+	map_view.sword_pressed.connect(on_sword)
 	page.add_child(map_view)
 	var panel=card(page)
 	instruction=label_text("",17,Color("#9cf2dc"))
@@ -334,7 +341,7 @@ func build_config():
 	sb.button_pressed=true
 	sb.toggled.connect(func(enabled):sfx_enabled=enabled)
 	p.add_child(sb)
-	p.add_child(label_text("Iniciativa: 1/s e bônus de Posturas. Implantar 20, retirar 10; máximo de 4 heróis. Os mortos não voltam; retirar preserva PV e recargas. Preparações podem ser interrompidas. O relógio só pausa em fichas e cartas.",16,Color("#a8c5cf")))
+	p.add_child(label_text("Iniciativa: 0,5/s e bônus maiores de Posturas. Todos os ataques custam Iniciativa. Recursos individuais não reiniciam na reserva. Implantar 20, retirar 10; máximo de 4 heróis. Os mortos não voltam; retirar preserva PV e recargas. Preparações podem ser interrompidas. O relógio só pausa em fichas e cartas.",16,Color("#a8c5cf")))
 
 func if_not_voice(enabled):
 	if not enabled:
@@ -392,11 +399,41 @@ func advance_for_test(seconds):
 			after_change()
 
 func posture_text(hid):
-	var names={"hit":"acerto","kill":"abate","hurt":"dano recebido","block":"bloqueio","spawn":"entrada inimiga","prevent":"Premonição","protect":"dano absorvido","control":"controle","interrupt":"interrupção","trap":"armadilha ativada","support":"suporte","evade":"esquiva","rescue":"resgate"}
+	var names={"hit":"acerto","kill":"abate","hurt":"dano recebido","block":"bloqueio","spawn":"entrada inimiga","prevent":"Premonição","protect":"dano absorvido","control":"controle","interrupt":"interrupção","trap":"armadilha ativada","support":"suporte","evade":"esquiva","rescue":"resgate","ritual":"ritual concluído"}
 	var parts=[]
 	for key in D.POSTURE_BONUS[hid]:
 		parts.append("%s +%.2f I"%[names[key],D.POSTURE_BONUS[hid][key]])
 	return ", ".join(PackedStringArray(parts))
+
+func resource_text(h):
+	match h.id:
+		"krystal": return "Munição %d/%d · sem recarga durante a run"%[h.ammo,D.AMMO_MAX]
+		"liz": return "Magia %.1f/%.0f · Ritual recupera Magia"%[h.magic,D.MAGIC_MAX]
+		"vikki","james": return "Shin %.1f/%.0f · +1/s"%[h.shin,D.SHIN_MAX]
+		"cory","yuina":
+			var left=maxf(0,D.STRAIN_WINDOW-(g.elapsed-h.strain_at))
+			return "Sobrecarga: %.1f s (%d%% PV se repetir)"%[left,D.STRAIN_PERCENT] if left>0 else "Sem sobrecarga"
+		"tenma": return "Barreiras destruídas: recebe dano excedente das barreiras próprias."
+		"matt": return ("Espadas no chão: "+", ".join(PackedStringArray(h.dropped_swords.keys())) if not h.dropped_swords.is_empty() else "Espadas disponíveis")
+	return ""
+
+func skill_resource_text(sk):
+	var resource=sk.get("resource","")
+	var label={"ammo":"balas","shin":"Shin","magic":"Magia"}.get(resource,"")
+	var value=(" · %d %s"%[sk.resource_cost,label]) if resource!="" else ""
+	if sk.get("strain",false):
+		value+=" · Sobrecarga se repetir"
+	if sk.get("sword",false):
+		value+=" · Espada recuperável"
+	return value
+
+func tap_ritual():
+	if g.ritual_tap():
+		after_change()
+
+func on_sword(mid):
+	if selected=="matt" and targeting=="" and g.retrieve_sword(mid):
+		after_change()
 
 func toggle_savings():
 	g.hold_basics=not g.hold_basics
@@ -483,6 +520,13 @@ func on_area(p):
 func choose_move(mid):
 	if selected=="":
 		return
+	if mid=="ritual":
+		if g.heroes.liz.channel.get("mode","")=="ritual":
+			tap_ritual()
+		elif g.cast("liz","ritual","liz"):
+			targeting=""
+			after_change()
+		return
 	targeting=mid
 	rescue_target=""
 	deploying=""
@@ -534,7 +578,7 @@ func refresh():
 	hud.text="%d vidas · Onda %d/5\n%02d:%02d · %d/4 heróis"%[g.vidas,g.onda_idx+1,floori(g.elapsed/60.0),floori(g.elapsed)%60,g.active().size()]
 	initiative_bar.value=g.initiative
 	initiative_label.text="Iniciativa %.1f/100  ·  %d/8 vivos"%[g.initiative,8-g.tactics.deaths]
-	savings_button.text="Básicos pagos: OFF" if g.hold_basics else "Poupar básicos"
+	savings_button.text="Básicos: OFF" if g.hold_basics else "Poupar básicos"
 	savings_button.modulate=Color("#f7d38a") if g.hold_basics else Color.WHITE
 	if selected!="" and g.heroes[selected].slot==null:
 		close_dock()
@@ -558,19 +602,33 @@ func refresh():
 	elif g.estado=="PREP":
 		instruction.text="Escolha um herói e toque em um slot para começar."
 	else:
-		instruction.text="Toque no sprite para selecionar manobras. Toque no retrato para abrir a ficha."
+		instruction.text="Toque na espada caída para recuperá-la." if selected=="matt" and not g.heroes.matt.dropped_swords.is_empty() else "Toque no sprite para selecionar manobras. Retrato: ficha."
 	var inspected=g.enemies.filter(func(e):return e.id==map_view.inspected_enemy)
 	enemy_hint.text=""
 	if not inspected.is_empty():
 		var e=inspected[0]
-		enemy_hint.text=e.name+" · "+("Preparando "+e.intent.label+" (%.1f s)"%maxf(0,e.intent.end-g.elapsed) if not e.intent.is_empty() else ("Blindado" if e.armor_until>g.elapsed else "Em avanço"))
+		enemy_hint.text=e.name+" · "+("Preparando "+e.intent.label+" (%.1f s)"%maxf(0,e.intent.end-g.elapsed) if not e.intent.is_empty() else "Em avanço")
+		var states=[]
+		if e.armor_until>g.elapsed:states.append("Blindagem: −50% dano")
+		if e.control_at>g.elapsed and e.stun<=g.elapsed:states.append("Resiste a controle")
+		if e.stun>g.elapsed:states.append("Atordoado")
+		if e.slow>g.elapsed:states.append("Lento")
+		if e.weaken_until>g.elapsed:states.append("Enfraquecido")
+		if e.bleed_until>g.elapsed:states.append("Ferido")
+		if e.kind=="drone":states.append("Voo: ignora armadilhas de chão")
+		if e.kind in ["construct","elite","boss"]:states.append("Resiste a deslocamento")
+		if not states.is_empty():enemy_hint.text+=" · "+", ".join(PackedStringArray(states))
 	for hid in HERO_IDS:
 		var h=g.heroes[hid]
 		var available=g.slots.values().any(func(s):return g.can_deploy(hid,s.id))
 		roster[hid][0].disabled=not available
 		roster[hid][0].modulate=Color("#77ffdc") if deploying==hid else Color.WHITE
 		roster[hid][2].modulate=Color(0.35,0.35,0.39) if h.slot==null and not available else Color.WHITE
-		var status="MORTO" if h.fallen else ("Em campo" if h.slot!=null else ("%d PV · Reserva"%h.hp))
+		var status="MORTO" if h.fallen else ("Em campo" if h.slot!=null else ("Res. %dPV"%h.hp))
+		if not h.fallen:
+			if hid=="krystal":status+=" · %dB"%h.ammo
+			elif hid=="liz":status+=" · %.0fM"%h.magic
+			elif hid in ["vikki","james"]:status+=" · %.0fS"%h.shin
 		roster[hid][1].text="%s\n%s"%[h.name,status]
 	log_label.text="%d abatidos · %d fugas\n"%[g.total_abates,g.total_fugas]+"\n".join(PackedStringArray(g.log_events.slice(max(0,g.log_events.size()-5))))
 	dock.visible=selected!="" and tab=="Combate"
@@ -579,12 +637,19 @@ func refresh():
 		dock_header.text=h.name+" · Nv. "+str(h.level)+" · "+h.type
 		dock_header.add_theme_color_override("font_color",TYPES[h.type])
 		dock_hp.text="PV %d/%d  ·  Barreira %d  ·  Retidos %d/4"%[h.hp,h.hp_max,h.shield,g.count_blocked(h)]
+		dock_resource.text=resource_text(h)
+		ritual_button.visible=h.id=="liz" and h.channel.get("mode","")=="ritual"
+		ritual_button.disabled=not ritual_button.visible or h.magic>=D.MAGIC_MAX or g.elapsed+0.000001<h.channel.get("tap_at",0)
 		dock_passive.text=D.PASSIVES[h.passive][0]+" · "+g.passive_note(h)+(" · "+", ".join(PackedStringArray(h.negative.keys())) if not h.negative.is_empty() else "")
 		dock_quote.text=last_quote
 		if not h.intent.is_empty():
 			dock_quote.text="Preparando %s · %.1f s"%[h.intent.label,maxf(0,h.intent.end-g.elapsed)]
 		elif not h.channel.is_empty():
 			dock_quote.text="Canalizando %s · %.1f s"%[h.channel.label,maxf(0,h.channel.end-g.elapsed)]
+		elif not h.retrieval.is_empty():
+			dock_quote.text="Recuperando espada · %.1f s"%maxf(0,h.retrieval.end-g.elapsed)
+		if not h.negative.is_empty():
+			dock_quote.text+=" · "+", ".join(PackedStringArray(h.negative.keys()))
 		withdraw_button.disabled=g.initiative<D.WITHDRAW_COST or g.estado!="EM_ONDA"
 		dock_portrait.icon=atlas(h.id)
 		dock_portrait.modulate=Color(0.42,0.42,0.48) if not g.ready_hero(h) else Color.WHITE
@@ -613,9 +678,19 @@ func add_skill_tile(h,mid,level,ready_at,available,automatic):
 	if not h.intent.is_empty() and h.intent.skill==mid:
 		b.fraction=clampf((g.elapsed-h.intent.start)/(h.intent.end-h.intent.start),0,1)
 		b.detail="%d I · %.1fs"%[sk.cost,maxf(0,h.intent.end-g.elapsed)]
-	b.disabled=automatic or not available
+	var reason=g.action_block_reason(h,sk,mid,automatic)
+	if sk.has("resource") and level>0 and reason=="" and (h.intent.is_empty() or h.intent.skill!=mid):
+		var abbreviation={"ammo":"B","magic":"M","shin":"S"}[sk.resource]
+		b.detail="%dI/%d%s · %s"%[sk.cost,sk.resource_cost,abbreviation,"Auto" if automatic else ("Pronta" if available else ("%.1fs"%remaining if remaining>0 else "Aguarde"))]
+	if level>0 and reason!="" and (h.intent.is_empty() or h.intent.skill!=mid):
+		b.detail="%d I · %s"%[sk.cost,reason]
+	var tapping=mid=="ritual" and h.channel.get("mode","")=="ritual"
+	if tapping:
+		b.detail="Toque: +%.1f M"%h.channel.tap_magic
+		b.fraction=clampf((g.elapsed-h.channel.start)/(h.channel.end-h.channel.start),0,1)
+	b.disabled=automatic or (not available and not tapping)
 	b.active_target=mid==targeting
-	b.tooltip_text=sk.name+" · "+sk.type+"/"+sk.category+" · Potência "+str(sk.power)+" · %d I · %.1f s de preparo · "%[sk.cost,sk.windup]+str(sk.desc)
+	b.tooltip_text=sk.name+" · "+sk.type+"/"+sk.category+" · Potência "+str(sk.power)+" · %d I · %.1f s de preparo · "%[sk.cost,sk.windup]+str(sk.desc)+skill_resource_text(sk)
 	b.pressed.connect(choose_move.bind(mid))
 	dock_skills.add_child(b)
 
@@ -675,6 +750,9 @@ func show_sheet(hid):
 	bio.add_child(label_text(h.name,30,TYPES[h.type]))
 	bio.add_child(label_text(h.role+" · "+h.type+" · Nv. "+str(h.level),18))
 	bio.add_child(label_text("Postura: "+h.posture+" — "+h.posture_desc+" · "+posture_text(hid),16,Color("#b1d1d4")))
+	bio.add_child(label_text(resource_text(h),16,Color("#f7d58b")))
+	for state in h.negative:
+		bio.add_child(label_text(state+" · "+D.STATUS_DESC.get(state,"")+" · %.1f s"%maxf(0,h.negative[state]-g.elapsed),15))
 	var stats=GridContainer.new()
 	stats.columns=3
 	modal_content.add_child(stats)
@@ -711,7 +789,7 @@ func skill_sheet(h,mid,level,automatic):
 		var description=rank.desc
 		if rank.radius>0 and not "raio" in description:
 			description+=" · Raio "+str(rank.radius)
-		var text_row="%d★%s  Potência %d · Recarga %d→%.1f s · Alcance %s · %d I · Preparo %.1f s\n%s"%[i+1," (atual)" if level==i+1 else "",rank.power,rank.cd,E.cooldown(rank.cd,E.effective_stat(h,"speed")),rank.range,rank.cost,rank.windup,description]
+		var text_row="%d★%s  Potência %d · Recarga %d→%.1f s · Alcance %s · %d I · Preparo %.1f s\n%s"%[i+1," (atual)" if level==i+1 else "",rank.power,rank.cd,E.cooldown(rank.cd,E.effective_stat(h,"speed")),rank.range,rank.cost,rank.windup,description+skill_resource_text(rank)]
 		panel.add_child(label_text(text_row,16,Color("#83f0ce") if level==i+1 else Color("#d7e4e7")))
 
 func close_sheet():
@@ -762,7 +840,7 @@ func show_draft():
 		panel.add_child(label_text(("%s · %d★"%["NOVA" if c.kind=="nova" else "MELHORIA",level]),15,Color("#f3ce7c")))
 		panel.add_child(label_text(r.icon+" "+r.name,19,TYPES[r.type]))
 		panel.add_child(label_text("%s / %s\nPotência %d\nRecarga %.1f s\nAlcance %s\nAlvo: %s\n%d I · Preparo %.1f s"%([r.type,r.category,r.power,E.cooldown(r.cd,E.effective_stat(h,"speed")),r.range,TARGETS[r.target],r.cost,r.windup]),15))
-		var desc=label_text(r.desc+(" · Raio "+str(r.radius) if r.radius>0 else ""),14)
+		var desc=label_text(r.desc+skill_resource_text(r)+(" · Raio "+str(r.radius) if r.radius>0 else ""),14)
 		desc.size_flags_vertical=Control.SIZE_EXPAND_FILL
 		panel.add_child(desc)
 		panel.add_child(btn("Escolher",choose_card.bind(i)))

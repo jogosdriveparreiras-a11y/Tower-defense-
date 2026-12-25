@@ -1,6 +1,6 @@
-import { CURRENT_RELEASE,RELEASES } from "./lib/drago-version.js?v=3.2.0";
-import { sanitizeRecord } from "./lib/drago-record.js?v=3.2.0";
-import { summarizeVersions } from "./lib/drago-metrics.js?v=3.2.0";
+import { CURRENT_RELEASE,RELEASES } from "./lib/drago-version.js?v=3.3.0";
+import { sanitizeRecord } from "./lib/drago-record.js?v=3.3.0";
+import { summarizeVersions } from "./lib/drago-metrics.js?v=3.3.0";
 const API_URL=new URL("/api/drago",location.href).href;
 const PREFIX="frostguard:drago:run:";
 const root=document.getElementById("drago-dashboard"),status=document.getElementById("drago-status");
@@ -59,7 +59,7 @@ function capture(state){
     if(current&&state.tick===lastTick&&d.waves.length===lastWave&&outcome===current.outcome&&d.actions.length===current.actions.length&&d.choices.length===current.choices.length&&(d.casts?.length||0)===(current.casts?.length||0))return;
     const previousWave=lastWave;
     current=sanitizeRecord({id:runId,source,revision:++revision,version:CURRENT_RELEASE.version,protocol:CURRENT_RELEASE.protocol,
-      outcome,tick:state.tick,elapsedSeconds:state.elapsedSeconds,seed:state.seed,trace:d.trace,waves:d.waves,offers:d.offers,choices:d.choices,actions:d.actions.slice(0,2000),casts:(d.casts||[]).slice(0,2000),truncated:d.truncated,tactics:d.tactics,defeatReason:d.defeatReason},RELEASES);
+      outcome,tick:state.tick,elapsedSeconds:state.elapsedSeconds,seed:state.seed,trace:d.trace,waves:d.waves,offers:d.offers,choices:d.choices,actions:d.actions.slice(0,2000),casts:(d.casts||[]).slice(0,2000),truncated:d.truncated,tactics:d.tactics,initiativeTrace:d.initiativeTrace,defeatReason:d.defeatReason},RELEASES);
     lastTick=current.tick;lastWave=d.waves.length;
     putLocal({record:current,pending:true});
     if(revision===1||outcome!=="incomplete"||lastWave!==previousWave||state.estado==="PREP"||lastTick-lastQueued>=60){lastQueued=lastTick;void sync()}
@@ -145,7 +145,7 @@ function render(data){
         value.style.cssText="padding:6px;border-bottom:1px solid var(--border);min-width:100px";
       }
     }
-    element("p","Compare apenas colunas do mesmo protocolo e da mesma suíte. A versão 3.2.0 usa novas políticas de Iniciativa; 3.1.0 usa tempo contínuo; FrostGuard pertence a outra suíte. Diferenças entre suítes não isolam o efeito das regras.",wrap);
+    element("p","Compare apenas colunas do mesmo protocolo e da mesma suíte. A versão 3.3.0 usa políticas de recursos individuais; 3.2.0 usa políticas de Iniciativa; 3.1.0 usa tempo contínuo; FrostGuard pertence a outra suíte. Diferenças entre suítes não isolam o efeito das regras.",wrap);
   }
   for(const v of [...data.versions].reverse()){
     const panel=element("section",undefined,root);panel.className="hero-card";
@@ -155,6 +155,16 @@ function render(data){
     if(v.tactics){
       const t=v.tactics;
       element("p","Médias por run · I gerada "+fmt(t.generated)+" (Posturas "+fmt(t.posture)+") · Básicos "+fmt(t.spent_basic)+" · Manobras "+fmt(t.spent_manual)+" · Implantação "+fmt(t.spent_deploy)+" · Retirada "+fmt(t.spent_withdraw)+" · Interrupções inimigas "+fmt(t.enemy_interrupts)+" · Heróis interrompidos "+fmt(t.hero_interrupts)+" · Mortes "+fmt(t.deaths),panel);
+    }
+    if(v.initiativeCurve?.length){
+      const t=element("table",undefined,panel);t.style.cssText="font-size:12px;width:100%;border-collapse:collapse";
+      const head=element("tr",undefined,t);for(const x of ["Tempo (s)","I mediana","Q25–Q75","N em curso"])element("th",x,head);
+      for(const p of v.initiativeCurve){const tr=element("tr",undefined,t);for(const x of [p.tick,fmt(p.median),fmt(p.q25)+"–"+fmt(p.q75),p.n])element("td",String(x),tr)}
+      element("p","Iniciativa amostrada a cada segundo; tabela em intervalos de 30 s, apenas partidas ainda em curso. N muda com o tempo.",panel);
+    }
+    if(v.tactics?.ammo_spent!==undefined){
+      const t=v.tactics;
+      element("p","Recursos por run · Balas "+fmt(t.ammo_spent)+" · Shin "+fmt(t.shin_spent)+" · Magia "+fmt(t.magic_spent)+" · Magia recuperada "+fmt(t.magic_restored)+" · Sobrecarga PV "+fmt(t.strain_damage)+" · Retorno de barreira PV "+fmt(t.feedback_damage)+" · Espadas perdidas/recuperadas "+fmt(t.swords_lost)+"/"+fmt(t.swords_recovered)+" · I desperdiçada no teto "+fmt(t.initiative_wasted),panel);
     }
     if(v.byAgent){
       element("p","Políticas fixas · "+v.seedCount+" sementes idênticas por política · "+v.suite,panel);

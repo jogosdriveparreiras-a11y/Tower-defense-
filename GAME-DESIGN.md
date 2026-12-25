@@ -1,4 +1,4 @@
-# Gakko Chikara TD — 3.2.0
+# Gakko Chikara TD — 3.3.0
 
 Os valores numéricos são adaptações para TD, não a transcrição das fichas do RPG.
 
@@ -480,3 +480,18 @@ O Godot recebe delta de quadro e integra o combate a cada 200 ms, com interpola�
 - Zangões exibem intenções com ícone, barra, animação circular, pop-up para especiais e linha de alvo nas especiais direcionadas. Atiradores e chefes priorizam heróis em preparação ou feridos; chicote interrompe preparações, pesados investem e se blindam, elite se blinda, batedores podem acelerar grupos, chefe anuncia autorreparo. Blindagem de 5 s reduz dano recebido pela metade. Autorreparo recupera 12% do PV máximo depois de preparar. Ataques carregados/investidas têm potência ×1,5 e investida/chicote aplicam paralisia se atingem PV. O dano básico inimigo foi recalibrado: potência anterior ×0,8 arredondada. Os atributos base e fórmulas de dano dos heróis não mudam.
 - Armadilha de Krystal permanece armada até 18 s e dispara uma vez, incluindo contra inimigo deslocado para o raio; Preparo e Campo de Força duram 5 s. Sentido de Perigo dura 3 s. Cúpula e Aura duram 4 s; as barreiras cessam no tempo ou ao consumir PV. Paralisia, telecinese, cúpula, furacão e outras manobras com controle duro interrompem preparações (chefes mantêm imunidade temporária após controle). Deathlock prende o alvo enquanto Vikki canaliza, impedindo-a de combar; interrupção solta o alvo. Retorno Temporal recupera somente dano dos últimos 4 s até o limite de potência. Resgate de Cory exige escolher o aliado e uma plataforma vazia, sem pagar implantação.
 - Dano e controle são resolvidos somente ao final da preparação; o alcance é revalidado. Ataques básicos permanecem automáticos e cartas/fichas pausam a partida. O custo e o tempo de preparação aparecem nas fichas e cartas.
+
+## Economia de recursos (3.3.0; substitui as regras de Iniciativa anteriores)
+
+Iniciativa compartilhada: 0–100, começa com 20, entrada passiva de 0,5/s, implantação 20, retirada 10. Todas as manobras dos heróis consomem 1–3 pontos, por ID/estrela, independentemente de serem básicas ou manuais. Sem pontos suficientes não ocorre ataque; não há dívida de Iniciativa. A taxa passiva é uma reserva contra bloqueio total, não o principal motor econômico: Posturas frequentes geram 1–1,4 e as menos frequentes 2–6, conforme o gatilho. Só ações qualificadas geram bônus (bloqueio novo, barreira absorvendo dano, cura útil, proteção de aliado ameaçado, restauração útil de Magia, etc.). Recargas base das manobras anteriores multiplicadas por 0,72, arredondadas, mínimo de 2 s; a Velocidade continua modificando a recarga efetiva. Valores iniciais e custos são hipóteses de balanceamento, não garantia de equivalência entre manobras.
+
+- Krystal: 40 balas por partida, sem recarga; Pistola e Inferner gastam uma por execução. Sem munição não pode iniciar essas manobras.
+- Vikki e James: Shin de 0–30, inicia cheio e recupera 1/s inclusive na reserva; manobras específicas gastam Shin além de Iniciativa.
+- Cory: teletransporte, inclusive sua esquiva passiva, gera sobrecarga se repetido dentro de 8 s; 8% dos PV máximos arredondados para cima, em dano direto. Yuina: mesma regra para vidência, incluindo Premonição; cura temporal não é vidência.
+- Tenma: barreiras atribuídas ao criador, absorção por camadas; o dano excedente quando uma camada dele é destruída por golpe em aliado também atinge Tenma. Em si mesmo o dano não é duplicado.
+- Matt: crítico que causa dano pode derrubar a espada da última manobra de espada usada, desabilitando a manobra associada. Selecione Matt, depois a espada no mapa: ele caminha até ela e volta (durante a busca não combate; controle pode atrasar ou interromper). A arma só volta a estar disponível ao concluir a volta. Não é recolhida automaticamente.
+- Liz: 40 de Magia máxima e inicial, consumida por feitiços. Ritual é desbloqueado desde o início; canaliza por 6 s, restaura 2,5–4,5 Magia/s de acordo com as estrelas e pode ser acelerado por cliques (+2–3, intervalo mínimo 0,4 s). Não inicia com Magia cheia. Se houver interrupção, conserva as cargas já restauradas. O bônus de Postura exige restauração útil.
+
+Estados: paralisia e pânico param e interrompem ações; pânico aumenta dano recebido em 25%; confusão reduz dano infligido em 35%; medo impede manobras ofensivas manuais, sem impedir básicos ou suporte. Inimigos têm janela de proteção contra controle repetido (1,5 s comuns, 3 s elites/construtos, 5 s chefes); deslocamento é reduzido em pesados, armadilhas terrestres não atingem voadores, sangramento reduz a recuperação do chefe. Inimigos também aplicam estados. Indicadores e descrições de custos mostram os recursos e a reação aos estados.
+
+A suíte gakko-resources-v5 testa oito políticas com recursos, incluindo acionamento de Ritual e recuperação de espadas. A curva por segundo registra Iniciativa e heróis ativos. Não combinar amostras com v4 para inferência causal.

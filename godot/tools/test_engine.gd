@@ -93,7 +93,7 @@ func _initialize():
 	assert(t.cast("liz","paralysis",e1.id))
 	t.advance(0.4)
 	assert(e1.intent.is_empty() and t.tactics.enemy_interrupts>=1)
-	# A paid attack won't activate while saving; a free basic still acts.
+	# A paid attack won't activate while saving.
 	var u=E.new(11)
 	assert(u.place_hero("S2","krystal"))
 	u.initiative=100
@@ -131,5 +131,85 @@ func _initialize():
 		t.remove_hero(h2)
 	t.advance(0.2)
 	assert(t.estado=="DERROTA" and t.defeat_reason=="roster" and t.vidas>0)
+	# All hero attacks, including shared shuriken, cost the same per rank regardless of owner.
+	for hero in D.HEROES.values():
+		assert(D.SKILLS[hero.basic_id].cost>=1)
+	assert(D.SKILLS.shuriken.cost==E.rank_skill(D.SKILLS.shuriken,1).cost)
+	var res=E.new(31)
+	assert(res.place_hero("S2","krystal"))
+	res.spawn("guard","oeste")
+	var foe=res.enemies[0]
+	foe.x=res.heroes.krystal.x
+	foe.y=res.heroes.krystal.y
+	foe.attack_at=1000
+	res.advance(0.2)
+	assert(res.heroes.krystal.intent.is_empty()) # 0.1 I: no attack
+	res.initiative=100
+	res.advance(0.2)
+	assert(res.heroes.krystal.ammo==39)
+	res.heroes.krystal.ammo=0
+	res.heroes.krystal.intent={}
+	res.heroes.krystal.basic_at=0
+	res.advance(0.2)
+	assert(res.heroes.krystal.intent.is_empty() and not res.is_ready(res.heroes.krystal,res.heroes.krystal.moves[0]))
+	assert(res.withdraw_hero("krystal"))
+	assert(res.place_hero("S2","krystal") and res.heroes.krystal.ammo==0)
+	# Liz starts with a ritual, uses Magic on other maneuvers and can accelerate channel.
+	assert(res.place_hero("S3","liz"))
+	var l=res.heroes.liz
+	l.magic=0
+	assert(not res.is_ready(l,l.moves[0]))
+	assert(res.cast("liz","ritual","liz"))
+	res.advance(0.4)
+	assert(l.channel.get("mode","")=="ritual")
+	var old_magic=l.magic
+	assert(res.ritual_tap() and l.magic>old_magic)
+	assert(not res.ritual_tap())
+	res.add_status(l,"Paralisia",2)
+	assert(l.channel.is_empty())
+	# Shin regens in reserve; no free cost for basics or expenditure when insufficient.
+	assert(res.place_hero("S4","james"))
+	var j=res.heroes.james
+	j.shin=0
+	assert(not res.resource_ready(j,D.SKILLS.palm,"palm"))
+	res.advance(0.4)
+	assert(j.shin>0)
+	# Shared overload is an actual PV loss only when repeated inside the window.
+	var c=res.heroes.cory
+	res.apply_strain(c)
+	var c_hp=c.hp
+	res.apply_strain(c)
+	assert(c.hp<c_hp and res.tactics.strain_damage>0)
+	# Shield layer attribution: Tenma pays overflow even while his protection is on an ally.
+	var ten=res.heroes.tenma
+	var t_hp=ten.hp
+	res.protect(j,10,5,ten)
+	res.hurt(j,25)
+	assert(ten.hp==t_hp-15 and res.tactics.feedback_damage==15)
+	# Matt loses most recently used sword on a damaging critical and walks out/back.
+	var mtest=E.new(12)
+	assert(mtest.place_hero("S2","matt"))
+	var m=mtest.heroes.matt
+	mtest.initiative=100
+	m.last_sword="slash"
+	mtest.hurt(m,5,null,null,true)
+	assert(m.dropped_swords.has("slash") and not mtest.resource_ready(m,D.SKILLS.slash,"slash"))
+	var x0=m.x
+	var y0=m.y
+	assert(mtest.retrieve_sword("slash"))
+	mtest.advance(0.4)
+	assert(m.x!=x0 or m.y!=y0)
+	assert(not mtest.action_ready(m,D.SKILLS.katana,"katana"))
+	while not m.retrieval.is_empty():
+		mtest.advance(0.2)
+	assert(is_equal_approx(m.x,x0) and is_equal_approx(m.y,y0) and not m.dropped_swords.has("slash"))
+	# Fear doesn't block a basic; paralysis and panic do. Confusion reduces instead of disabling.
+	mtest.add_status(m,"Medo",2)
+	assert(mtest.action_ready(m,D.SKILLS.slash,"slash",true) and not mtest.action_ready(m,D.SKILLS.katana,"katana"))
+	mtest.add_status(m,"Confusão",2)
+	assert(not mtest.disabled(m))
+	mtest.add_status(m,"Pânico",2)
+	assert(mtest.disabled(m))
+	assert(mtest.initiative_trace.size()==mtest.drago_trace.size())
 	print("ENGINE_TEST_OK")
 	quit()

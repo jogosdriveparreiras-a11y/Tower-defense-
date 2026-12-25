@@ -3,6 +3,7 @@ extends Control
 signal slot_pressed(sid)
 signal enemy_pressed(eid)
 signal area_pressed(p)
+signal sword_pressed(mid)
 const E=preload("res://core/engine.gd")
 const HERO_IDS=["krystal","liz","vikki","yuina","tenma","cory","matt","james"]
 const TYPES={"Físico":Color("#f09c81"),"Energia":Color("#6de8d4"),"Místico":Color("#c6a1ff")}
@@ -140,6 +141,21 @@ func _draw():
 		draw_circle(p,radius,Color(1,0.72,0.18,0.10))
 		draw_arc(p,radius,animation_clock,animation_clock+TAU*0.84,44,Color("#f1c55c"),2,true)
 		draw_string(font,p+Vector2(-30,4)*scale_factor,"ARM. %.0fs"%(trap.until-g.elapsed),HORIZONTAL_ALIGNMENT_CENTER,60*scale_factor,12*scale_factor,Color("#ffe3a2"))
+	# Each fallen sword has its own visible, selectable map position.
+	var matt=g.heroes.matt
+	if not matt.fallen:
+		for mid in matt.dropped_swords:
+			if not matt.retrieval.is_empty() and matt.retrieval.mid==mid and matt.retrieval.progress>=matt.retrieval.half:
+				continue
+			var p=unit_pos(matt.dropped_swords[mid])
+			draw_circle(p,15*scale_factor,Color(0.13,0.12,0.16,0.86))
+			draw_arc(p,15*scale_factor,animation_clock*2,animation_clock*2+PI*1.6,28,Color("#ffc989"),2,true)
+			var axis=Vector2(0.65,-0.76)*scale_factor
+			var cross=axis.orthogonal()
+			draw_line(p-axis*9,p+axis*13,Color("#efb5bd"),4*scale_factor,true)
+			draw_line(p-axis*5-cross*5,p-axis*5+cross*5,Color("#d3b46e"),3*scale_factor,true)
+			draw_string_outline(font,p+Vector2(-35,25)*scale_factor,g.D.SKILLS[mid].name,HORIZONTAL_ALIGNMENT_CENTER,70*scale_factor,10*scale_factor,2,Color("#151820"))
+			draw_string(font,p+Vector2(-35,25)*scale_factor,g.D.SKILLS[mid].name,HORIZONTAL_ALIGNMENT_CENTER,70*scale_factor,10*scale_factor,Color("#ffe3ae"))
 	# Enemy sprite depth order: lower Y on screen gets drawn later.
 	var sorted_enemies=g.enemies.duplicate()
 	sorted_enemies.sort_custom(func(a,b):return a.y>b.y)
@@ -154,6 +170,10 @@ func _draw():
 		draw_rect(Rect2(p+Vector2(-width/2,-extent.y*0.53),Vector2(width,5*scale_factor)),Color("#17202c"))
 		draw_rect(Rect2(p+Vector2(-width/2,-extent.y*0.53),Vector2(width*e.hp/float(e.hp_max),5*scale_factor)),Color("#fb727c"))
 		draw_circle(p+Vector2(extent.x*0.33,-extent.y*0.38),3.6*scale_factor,TYPES.get(e.type,Color.WHITE))
+		if e.slow>g.elapsed:
+			draw_arc(p,extent.x*0.40,0,PI,22,Color("#90d4ff"),2,true)
+		if e.weaken_until>g.elapsed:
+			draw_circle(p+Vector2(-extent.x*0.32,-extent.y*0.38),3.6*scale_factor,Color("#c4a3ff"))
 		if e.stun>g.elapsed or e.grapple_owner!=null:
 			draw_arc(p,extent.x*0.37,0,TAU,35,Color("#fcf0a7"),2,true)
 		if e.armor_until>g.elapsed:
@@ -185,7 +205,7 @@ func _draw():
 		if g.ready_hero(h):
 			draw_circle(p+Vector2(22,-28)*scale_factor,8*scale_factor,Color(0.1,1,0.4,0.3))
 			draw_circle(p+Vector2(22,-28)*scale_factor,5*scale_factor,Color("#80ff9d"))
-		if g.disabled(h):
+		if not h.negative.is_empty():
 			draw_circle(p+Vector2(-22,-27)*scale_factor,5*scale_factor,Color("#ffcb65"))
 		if h.shield>0:
 			draw_arc(p,31*scale_factor,0,TAU,40,Color("#6ce5ff"),2,true)
@@ -193,6 +213,8 @@ func _draw():
 			draw_intent(h.intent,p,35*scale_factor,scale_factor,false)
 		elif not h.channel.is_empty():
 			draw_intent(h.channel,p,35*scale_factor,scale_factor,false)
+		elif not h.retrieval.is_empty():
+			draw_intent(h.retrieval,p,35*scale_factor,scale_factor,false)
 	for fx in attack_fx:
 		draw_attack_fx(fx,scale_factor)
 	for pop in pops:
@@ -229,6 +251,22 @@ func _gui_input(event):
 		var p=[round(click.x/size.x*100.0*100)/100.0,round((1-click.y/size.y)*75.0*100)/100.0]
 		var reach=25*size.x/720.0
 		var h=g.heroes.get(selected)
+		if selected=="matt" and targeting=="" and deploying=="":
+			var nearest=""
+			var distance=reach*1.1
+			for mid in g.heroes.matt.dropped_swords:
+				var dd=click.distance_to(unit_pos(g.heroes.matt.dropped_swords[mid]))
+				if dd<distance:
+					distance=dd
+					nearest=mid
+			if nearest!="":
+				sword_pressed.emit(nearest)
+				accept_event()
+				return
+		if targeting=="" and deploying=="" and not g.heroes.matt.retrieval.is_empty() and g.heroes.matt.slot!=null and click.distance_to(unit_pos(g.heroes.matt))<reach:
+			slot_pressed.emit(g.heroes.matt.slot)
+			accept_event()
+			return
 		var target_kind=""
 		if h!=null and targeting!="":
 			target_kind=g.D.SKILLS[targeting].target
@@ -275,7 +313,7 @@ func _gui_input(event):
 # Each move chooses a distinct visual profile, independent of its damage category.
 const FX_PROFILES={
 	"pistol":"bullet","inferner":"heavy_bullet","trap":"trap","rescue":"shield",
-	"arrow":"arrow","solar":"solar_arrow","paralysis":"rune","hercules":"buff","voodoo":"curse",
+	"arrow":"arrow","solar":"solar_arrow","paralysis":"rune","hercules":"buff","voodoo":"curse","ritual":"rune",
 	"wrestle":"fist","swing":"throw","dome":"fire_dome","deathlock":"grapple","cannon":"fireball",
 	"shuriken":"shuriken","vision":"shield","premonition":"time_rune","rewind":"heal",
 	"push":"psychic","forcefield":"shield","telekinesis":"psychic","crush":"shockwave",

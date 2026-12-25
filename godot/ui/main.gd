@@ -4,7 +4,7 @@ const E=preload("res://core/engine.gd")
 const D=preload("res://core/data.gd")
 const MapUI=preload("res://ui/battle_map.gd")
 const SkillTile=preload("res://ui/skill_tile.gd")
-const RELEASE="3.1.5"
+const RELEASE="3.2.0"
 const HERO_IDS=["krystal","liz","vikki","yuina","tenma","cory","matt","james"]
 const APPROVED_PORTRAITS={"matt":preload("res://assets/portraits/matt.webp"),"james":preload("res://assets/portraits/james.webp"),"tenma":preload("res://assets/portraits/tenma.webp"),"cory":preload("res://assets/portraits/cory.webp"),"krystal":preload("res://assets/portraits/krystal.webp"),"liz":preload("res://assets/portraits/liz.webp"),"vikki":preload("res://assets/portraits/vikki.webp"),"yuina":preload("res://assets/portraits/yuina.webp")}
 const TYPES={"Físico":Color("#f0ad96"),"Energia":Color("#72e6ce"),"Místico":Color("#c8a6ff")}
@@ -19,6 +19,12 @@ var final_open=false
 var tab="Combate"
 var map_view
 var hud
+var initiative_bar
+var initiative_label
+var savings_button
+var withdraw_button
+var enemy_hint
+var rescue_target=""
 var instruction
 var roster={}
 var log_label
@@ -188,6 +194,21 @@ func _ready():
 	hud.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	hud.size_flags_horizontal=Control.SIZE_SHRINK_END
 	title_row.add_child(hud)
+	var economy=hbox(main_stack)
+	var meter=vbox(economy)
+	initiative_label=label_text("Iniciativa",17,Color("#f5d789"))
+	meter.add_child(initiative_label)
+	initiative_bar=ProgressBar.new()
+	initiative_bar.max_value=100
+	initiative_bar.custom_minimum_size.y=18
+	initiative_bar.show_percentage=false
+	initiative_bar.add_theme_stylebox_override("background",theme_box(Color("#233543"),Color("#47606c"),5))
+	initiative_bar.add_theme_stylebox_override("fill",theme_box(Color("#e4bc5e"),Color("#ffe29a"),5))
+	meter.add_child(initiative_bar)
+	savings_button=btn("Poupar básicos",toggle_savings)
+	savings_button.size_flags_horizontal=Control.SIZE_SHRINK_END
+	savings_button.tooltip_text="Suspende básicos pagos para acumular Iniciativa. Básicos de custo zero continuam."
+	economy.add_child(savings_button)
 	var tab_row=hbox(main_stack)
 	for name in ["Combate","Elenco","Balanceamento","Config"]:
 		var b=btn(name,tab_selected.bind(name))
@@ -218,6 +239,8 @@ func _ready():
 	details.add_child(dock_passive)
 	dock_quote=label_text("",14,Color("#e5d5af"))
 	details.add_child(dock_quote)
+	withdraw_button=btn("Retirar · 10 I",withdraw_selected)
+	details.add_child(withdraw_button)
 	var close=btn("×",close_dock)
 	close.size_flags_horizontal=Control.SIZE_SHRINK_END
 	close.custom_minimum_size=Vector2(44,44)
@@ -257,10 +280,12 @@ func build_combat():
 	var panel=card(page)
 	instruction=label_text("",17,Color("#9cf2dc"))
 	panel.add_child(instruction)
+	enemy_hint=label_text("",14,Color("#ffcf86"))
+	panel.add_child(enemy_hint)
 	var cancel=btn("Cancelar seleção",cancel_selection)
 	panel.add_child(cancel)
 	var roster_panel=card(page)
-	roster_panel.add_child(label_text("Implantar personagem",20))
+	roster_panel.add_child(label_text("Implantar · 20 I",20))
 	var grid=GridContainer.new()
 	grid.columns=4
 	roster_panel.add_child(grid)
@@ -276,7 +301,7 @@ func build_combat():
 func build_roster():
 	var page=pages.Elenco
 	page.add_child(label_text("Elenco",25))
-	page.add_child(label_text("Posturas geram EXP. Cada nível desbloqueia ou aprimora manobras até 5★; os atributos base permanecem fixos.",16,Color("#a8c5cf")))
+	page.add_child(label_text("Posturas geram EXP e Iniciativa. Cada nível desbloqueia ou aprimora manobras até 5★; os atributos base permanecem fixos.",16,Color("#a8c5cf")))
 	var grid=GridContainer.new()
 	grid.columns=4
 	page.add_child(grid)
@@ -287,7 +312,7 @@ func build_roster():
 		var h=D.HEROES[hid]
 		panel.add_child(label_text(h.name+" · "+h.role,20,TYPES[h.type]))
 		panel.add_child(label_text("PV %s · Impacto %s · Armadura %s · Poder %s · Escudo %s · Velocidade %s"%[h.hp,h.impact,h.armor,h.power,h.ward,h.speed],16))
-		panel.add_child(label_text("Postura: "+h.posture+" — "+h.posture_desc,15,Color("#a3c0ca")))
+		panel.add_child(label_text("Postura: "+h.posture+" — "+h.posture_desc+" · Iniciativa: "+posture_text(hid),15,Color("#a3c0ca")))
 
 func build_config():
 	var p=card(pages.Config)
@@ -309,7 +334,7 @@ func build_config():
 	sb.button_pressed=true
 	sb.toggled.connect(func(enabled):sfx_enabled=enabled)
 	p.add_child(sb)
-	p.add_child(label_text("Implantação e retorno: 30 s. Até quatro inimigos melee por herói. O relógio só pausa em fichas e cartas. O mesmo motor roda o laboratório sem renderização.",16,Color("#a8c5cf")))
+	p.add_child(label_text("Iniciativa: 1/s e bônus de Posturas. Implantar 20, retirar 10; máximo de 4 heróis. Os mortos não voltam; retirar preserva PV e recargas. Preparações podem ser interrompidas. O relógio só pausa em fichas e cartas.",16,Color("#a8c5cf")))
 
 func if_not_voice(enabled):
 	if not enabled:
@@ -366,20 +391,39 @@ func advance_for_test(seconds):
 		if g.advance(seconds):
 			after_change()
 
+func posture_text(hid):
+	var names={"hit":"acerto","kill":"abate","hurt":"dano recebido","block":"bloqueio","spawn":"entrada inimiga","prevent":"Premonição","protect":"dano absorvido","control":"controle","interrupt":"interrupção","trap":"armadilha ativada","support":"suporte","evade":"esquiva","rescue":"resgate"}
+	var parts=[]
+	for key in D.POSTURE_BONUS[hid]:
+		parts.append("%s +%.2f I"%[names[key],D.POSTURE_BONUS[hid][key]])
+	return ", ".join(PackedStringArray(parts))
+
+func toggle_savings():
+	g.hold_basics=not g.hold_basics
+	refresh()
+
+func withdraw_selected():
+	if selected!="" and g.withdraw_hero(selected):
+		close_dock()
+		after_change()
+
 func select_deploy(hid):
-	if g.heroes[hid].slot!=null or max(g.next_deploy,g.heroes[hid].respawn_at)>g.elapsed:
+	if not g.slots.values().any(func(s):return g.can_deploy(hid,s.id)):
 		return
 	deploying=hid
+	rescue_target=""
 	selected=""
 	targeting=""
 	refresh()
 
 func close_dock():
+	rescue_target=""
 	selected=""
 	targeting=""
 	refresh()
 
 func cancel_selection():
+	rescue_target=""
 	deploying=""
 	targeting=""
 	refresh()
@@ -389,6 +433,17 @@ func on_slot(sid):
 		return
 	var s=g.slots[sid]
 	if targeting!="":
+		if targeting=="evacuate":
+			if rescue_target!="":
+				if s.hero==null:
+					use_target([rescue_target,sid])
+				return
+			if s.hero!=null:
+				var move=g.heroes[selected].moves.filter(func(m):return m.id==targeting)
+				if not move.is_empty() and g.valid_target(g.heroes[selected],move[0],s.hero)!=null:
+					rescue_target=s.hero
+					refresh()
+				return
 		var target_kind=D.SKILLS[targeting].target
 		if target_kind in ["ally","self"] and s.hero!=null:
 			use_target(s.hero)
@@ -415,6 +470,9 @@ func on_slot(sid):
 func on_enemy(eid):
 	if targeting!="" and D.SKILLS[targeting].target=="enemy":
 		use_target(eid)
+	else:
+		map_view.inspected_enemy=eid
+		refresh()
 
 func on_area(p):
 	if targeting!="" and D.SKILLS[targeting].target=="area":
@@ -426,12 +484,14 @@ func choose_move(mid):
 	if selected=="":
 		return
 	targeting=mid
+	rescue_target=""
 	deploying=""
 	refresh()
 
 func use_target(target):
 	if g.cast(selected,targeting,target):
 		targeting=""
+		rescue_target=""
 		after_change()
 	else:
 		instruction.text="Alvo inválido ou fora do alcance. Escolha outro."
@@ -471,12 +531,20 @@ func free_children(node):
 func refresh():
 	if hud==null or dock==null:
 		return
-	hud.text="%d vidas  ·  Onda %d/5\n%02d:%02d  ·  %s"%[g.vidas,g.onda_idx+1,floori(g.elapsed/60.0),floori(g.elapsed)%60,"Livre" if g.next_deploy<=g.elapsed else "%.1fs"% (g.next_deploy-g.elapsed)]
+	hud.text="%d vidas · Onda %d/5\n%02d:%02d · %d/4 heróis"%[g.vidas,g.onda_idx+1,floori(g.elapsed/60.0),floori(g.elapsed)%60,g.active().size()]
+	initiative_bar.value=g.initiative
+	initiative_label.text="Iniciativa %.1f/100  ·  %d/8 vivos"%[g.initiative,8-g.tactics.deaths]
+	savings_button.text="Básicos pagos: OFF" if g.hold_basics else "Poupar básicos"
+	savings_button.modulate=Color("#f7d38a") if g.hold_basics else Color.WHITE
+	if selected!="" and g.heroes[selected].slot==null:
+		close_dock()
+		return
 	if targeting!="" and selected!="":
 		var m= g.heroes[selected].moves.filter(func(x):return x.id==targeting)
 		if m.is_empty() or not g.is_ready(g.heroes[selected],m[0]):
 			targeting=""
-	if deploying!="" and g.heroes[deploying].slot!=null:
+			rescue_target=""
+	if deploying!="" and (g.heroes[deploying].slot!=null or g.heroes[deploying].fallen):
 		deploying=""
 	map_view.selected=selected
 	map_view.deploying=deploying
@@ -484,20 +552,26 @@ func refresh():
 	map_view.queue_redraw()
 	if targeting!="":
 		var s=D.SKILLS[targeting]
-		instruction.text="%s · Toque em %s ao alcance."%[s.name,TARGETS[s.target].to_lower()]
+		instruction.text="%s · Toque em %s ao alcance."%[s.name,TARGETS[s.target].to_lower()] if rescue_target=="" else "Resgate: escolha uma plataforma livre."
 	elif deploying!="":
 		instruction.text=D.HEROES[deploying].name+" · toque em um slot livre."
 	elif g.estado=="PREP":
 		instruction.text="Escolha um herói e toque em um slot para começar."
 	else:
 		instruction.text="Toque no sprite para selecionar manobras. Toque no retrato para abrir a ficha."
+	var inspected=g.enemies.filter(func(e):return e.id==map_view.inspected_enemy)
+	enemy_hint.text=""
+	if not inspected.is_empty():
+		var e=inspected[0]
+		enemy_hint.text=e.name+" · "+("Preparando "+e.intent.label+" (%.1f s)"%maxf(0,e.intent.end-g.elapsed) if not e.intent.is_empty() else ("Blindado" if e.armor_until>g.elapsed else "Em avanço"))
 	for hid in HERO_IDS:
 		var h=g.heroes[hid]
-		var wait=max(0,g.next_deploy-g.elapsed,h.respawn_at-g.elapsed)
-		roster[hid][0].disabled=h.slot!=null or wait>0 or g.estado=="DRAFT"
+		var available=g.slots.values().any(func(s):return g.can_deploy(hid,s.id))
+		roster[hid][0].disabled=not available
 		roster[hid][0].modulate=Color("#77ffdc") if deploying==hid else Color.WHITE
-		roster[hid][2].modulate=Color(0.35,0.35,0.39) if h.slot==null and wait>0 else Color.WHITE
-		roster[hid][1].text="%s\n%s · %s"%[h.name,h.type,"Em campo" if h.slot!=null else ("%.1f s"%wait if wait>0 else "Livre")]
+		roster[hid][2].modulate=Color(0.35,0.35,0.39) if h.slot==null and not available else Color.WHITE
+		var status="MORTO" if h.fallen else ("Em campo" if h.slot!=null else ("%d PV · Reserva"%h.hp))
+		roster[hid][1].text="%s\n%s"%[h.name,status]
 	log_label.text="%d abatidos · %d fugas\n"%[g.total_abates,g.total_fugas]+"\n".join(PackedStringArray(g.log_events.slice(max(0,g.log_events.size()-5))))
 	dock.visible=selected!="" and tab=="Combate"
 	if dock.visible:
@@ -507,6 +581,11 @@ func refresh():
 		dock_hp.text="PV %d/%d  ·  Barreira %d  ·  Retidos %d/4"%[h.hp,h.hp_max,h.shield,g.count_blocked(h)]
 		dock_passive.text=D.PASSIVES[h.passive][0]+" · "+g.passive_note(h)+(" · "+", ".join(PackedStringArray(h.negative.keys())) if not h.negative.is_empty() else "")
 		dock_quote.text=last_quote
+		if not h.intent.is_empty():
+			dock_quote.text="Preparando %s · %.1f s"%[h.intent.label,maxf(0,h.intent.end-g.elapsed)]
+		elif not h.channel.is_empty():
+			dock_quote.text="Canalizando %s · %.1f s"%[h.channel.label,maxf(0,h.channel.end-g.elapsed)]
+		withdraw_button.disabled=g.initiative<D.WITHDRAW_COST or g.estado!="EM_ONDA"
 		dock_portrait.icon=atlas(h.id)
 		dock_portrait.modulate=Color(0.42,0.42,0.48) if not g.ready_hero(h) else Color.WHITE
 		free_children(dock_skills)
@@ -530,10 +609,13 @@ func add_skill_tile(h,mid,level,ready_at,available,automatic):
 	var remaining=max(0,ready_at-g.elapsed)
 	b.fraction=clamp(1.0-remaining/float(E.cooldown(sk.cd,E.effective_stat(h,"speed"))),0,1) if level>0 else 0
 	b.tint=TYPES[sk.type]
-	b.detail="Básico" if automatic else ("Bloqueada" if level==0 else ("Pronta" if available else ("Impedida" if g.disabled(h) else "%.1f s"%remaining)))
+	b.detail="%d I · %s"%[sk.cost,"Auto" if automatic else ("Bloq." if level==0 else ("Pronta" if available else ("Impedida" if g.disabled(h) or not h.channel.is_empty() else ("%.1fs"%remaining if remaining>0 else "Aguarde"))))]
+	if not h.intent.is_empty() and h.intent.skill==mid:
+		b.fraction=clampf((g.elapsed-h.intent.start)/(h.intent.end-h.intent.start),0,1)
+		b.detail="%d I · %.1fs"%[sk.cost,maxf(0,h.intent.end-g.elapsed)]
 	b.disabled=automatic or not available
 	b.active_target=mid==targeting
-	b.tooltip_text=sk.name+" · "+sk.type+"/"+sk.category+" · Potência "+str(sk.power)+" · "+str(sk.desc)
+	b.tooltip_text=sk.name+" · "+sk.type+"/"+sk.category+" · Potência "+str(sk.power)+" · %d I · %.1f s de preparo · "%[sk.cost,sk.windup]+str(sk.desc)
 	b.pressed.connect(choose_move.bind(mid))
 	dock_skills.add_child(b)
 
@@ -578,6 +660,7 @@ func show_sheet(hid):
 	if hid=="" or not g.heroes.has(hid):
 		return
 	sheet_open=true
+	rescue_target=""
 	targeting=""
 	var h=g.heroes[hid]
 	open_modal("sheet","FICHA · COMBATE PAUSADO")
@@ -591,11 +674,11 @@ func show_sheet(hid):
 	var bio=vbox(row)
 	bio.add_child(label_text(h.name,30,TYPES[h.type]))
 	bio.add_child(label_text(h.role+" · "+h.type+" · Nv. "+str(h.level),18))
-	bio.add_child(label_text("Postura: "+h.posture+" — "+h.posture_desc,16,Color("#b1d1d4")))
+	bio.add_child(label_text("Postura: "+h.posture+" — "+h.posture_desc+" · "+posture_text(hid),16,Color("#b1d1d4")))
 	var stats=GridContainer.new()
 	stats.columns=3
 	modal_content.add_child(stats)
-	for row_data in [["PV","%d/%d"%[h.hp,h.hp_max]],["Nível",str(h.level)],["Impacto",str(E.effective_stat(h,"impact"))],["Armadura",str(E.effective_stat(h,"armor"))],["Poder",str(E.effective_stat(h,"power"))],["Escudo",str(E.effective_stat(h,"ward"))],["Velocidade",str(E.effective_stat(h,"speed"))],["Pontos base","500"],["EXP","MAX" if h.level>=D.MAX_LEVEL else "%d/%d"%[h.xp,g.threshold(h)]],["Bloqueio",str(g.count_blocked(h))+"/4"],["Barreira",str(h.shield)],["Retorno","Em campo" if h.slot!=null else str(max(0,h.respawn_at-g.elapsed,g.next_deploy-g.elapsed))+" s"]]:
+	for row_data in [["PV","%d/%d"%[h.hp,h.hp_max]],["Nível",str(h.level)],["Impacto",str(E.effective_stat(h,"impact"))],["Armadura",str(E.effective_stat(h,"armor"))],["Poder",str(E.effective_stat(h,"power"))],["Escudo",str(E.effective_stat(h,"ward"))],["Velocidade",str(E.effective_stat(h,"speed"))],["Pontos base","500"],["EXP","MAX" if h.level>=D.MAX_LEVEL else "%d/%d"%[h.xp,g.threshold(h)]],["Bloqueio",str(g.count_blocked(h))+"/4"],["Barreira",str(h.shield)],["Estado","Morto" if h.fallen else ("Em campo" if h.slot!=null else "Reserva")]]:
 		var cell=card(stats)
 		var val=label_text(row_data[1],22,Color("#eaf9f7"))
 		val.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -628,7 +711,7 @@ func skill_sheet(h,mid,level,automatic):
 		var description=rank.desc
 		if rank.radius>0 and not "raio" in description:
 			description+=" · Raio "+str(rank.radius)
-		var text_row="%d★%s  Potência %d · Recarga %d→%.1f s · Alcance %s\n%s"%[i+1," (atual)" if level==i+1 else "",rank.power,rank.cd,E.cooldown(rank.cd,E.effective_stat(h,"speed")),rank.range,description]
+		var text_row="%d★%s  Potência %d · Recarga %d→%.1f s · Alcance %s · %d I · Preparo %.1f s\n%s"%[i+1," (atual)" if level==i+1 else "",rank.power,rank.cd,E.cooldown(rank.cd,E.effective_stat(h,"speed")),rank.range,rank.cost,rank.windup,description]
 		panel.add_child(label_text(text_row,16,Color("#83f0ce") if level==i+1 else Color("#d7e4e7")))
 
 func close_sheet():
@@ -678,7 +761,7 @@ func show_draft():
 		panel.add_child(owner)
 		panel.add_child(label_text(("%s · %d★"%["NOVA" if c.kind=="nova" else "MELHORIA",level]),15,Color("#f3ce7c")))
 		panel.add_child(label_text(r.icon+" "+r.name,19,TYPES[r.type]))
-		panel.add_child(label_text("%s / %s\nPotência %d\nRecarga %.1f s\nAlcance %s\nAlvo: %s"%([r.type,r.category,r.power,E.cooldown(r.cd,E.effective_stat(h,"speed")),r.range,TARGETS[r.target]]),15))
+		panel.add_child(label_text("%s / %s\nPotência %d\nRecarga %.1f s\nAlcance %s\nAlvo: %s\n%d I · Preparo %.1f s"%([r.type,r.category,r.power,E.cooldown(r.cd,E.effective_stat(h,"speed")),r.range,TARGETS[r.target],r.cost,r.windup]),15))
 		var desc=label_text(r.desc+(" · Raio "+str(r.radius) if r.radius>0 else ""),14)
 		desc.size_flags_vertical=Control.SIZE_EXPAND_FILL
 		panel.add_child(desc)
@@ -693,6 +776,8 @@ func show_final():
 	final_open=true
 	open_modal("end","Vitória" if g.estado=="VITORIA" else "Derrota",false)
 	modal_content.add_child(label_text("Vidas %d/20 · Tempo %02d:%02d · Abates %d"%[g.vidas,floori(g.elapsed/60.0),floori(g.elapsed)%60,g.total_abates],23))
+	if g.defeat_reason=="roster":
+		modal_content.add_child(label_text("Os oito heróis caíram.",20,Color("#f7a69c")))
 	modal_content.add_child(btn("Nova partida",restart))
 	modal_content.add_child(btn("Balanceamento",func():tab_selected("Balanceamento")))
 
@@ -727,7 +812,7 @@ func smoke():
 	for i in range(30):
 		if g.estado=="DRAFT":choose_card(0)
 		else:advance_for_test(1.0)
-	assert(g.heroes.yuina.slot!=null or g.heroes.yuina.respawn_at>0)
+	assert(g.heroes.yuina.slot!=null or g.heroes.yuina.fallen)
 	if g.estado=="DRAFT":
 		choose_card(0)
 	var h=g.heroes.yuina

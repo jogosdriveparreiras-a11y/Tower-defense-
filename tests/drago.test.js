@@ -59,3 +59,16 @@ test("new manual moves accepted from 2.2.0",()=>{
   assert.equal(sanitizeRecord({...a,version:"3.0.0"}).casts.length,3);
   assert.throws(()=>sanitizeRecord({...a,version:previous.version}));
 });
+test("initiative records permit roster defeat without changing historical validation",()=>{
+  const v=RELEASES.find(r=>r.version==="3.2.0");
+  const tactics=Object.fromEntries(["generated","posture","spent_basic","spent_manual","spent_deploy","spent_withdraw","hero_interrupts","enemy_interrupts","fizzles","deaths","withdrawals","trap_triggers"].map(k=>[k,0]));
+  tactics.deaths=8;tactics.generated=160;tactics.posture=20;
+  const a=record([0,-.2],"failure",{version:v.version,protocol:v.protocol,id:"abcd1234-1234-1234-1234-123456789abc",revision:1,seed:42,
+    elapsedSeconds:0.8,waves:[{wave:1,tick:0,formation:Array.from({length:8},(_,i)=>({slot:"S"+(i+1),hero:i===0?"liz":null})),policies:{}}],
+    choices:[],offers:[],actions:[],casts:[],tactics,defeatReason:"roster"});
+  assert.equal(sanitizeRecord(a).defeatReason,"roster");
+  assert.equal(sanitizeRecord(a).tactics.deaths,8);
+  assert.throws(()=>sanitizeRecord({...a,tactics:{...tactics,deaths:7}}));
+  assert.throws(()=>sanitizeRecord({...a,version:"3.1.5"}));
+  assert.throws(()=>sanitizeRecord({...a,elapsedSeconds:5}));
+});

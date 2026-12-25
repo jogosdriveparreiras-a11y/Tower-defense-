@@ -1,4 +1,4 @@
-# Gakko Chikara TD — 3.1.5
+# Gakko Chikara TD — 3.2.0
 
 Os valores numéricos são adaptações para TD, não a transcrição das fichas do RPG.
 
@@ -14,7 +14,7 @@ As categorias não classificam a natureza sobrenatural: a pistola e a flecha do 
 
 ## Regras
 
-Tick de 1 s, implantação e retorno em 30 s; máximo de quatro inimigos melee bloqueados por herói. Ataques básicos automáticos; manobras manuais com alvos. Ao clicar no sprite, retrato e habilidades aparecem no canto inferior direito; abrir ficha pausa o combate. Cartas também pausam. O mesmo ID de manobra pode ser básico ou manual de personagens diferentes, com níveis individuais.
+Combate em tempo real (integração de 200 ms). Implantação por Iniciativa, sem cooldown, até quatro heróis simultâneos; máximo de quatro inimigos melee bloqueados por herói. Ataques básicos automáticos; manobras manuais com alvos. Ao clicar no sprite, retrato e habilidades aparecem no canto inferior direito; abrir ficha pausa o combate. Cartas também pausam. O mesmo ID de manobra pode ser básico ou manual de personagens diferentes, com níveis individuais.
 
 Dano (núcleo Pokémon adaptado):
     
@@ -22,7 +22,7 @@ Dano (núcleo Pokémon adaptado):
     base = floor(floor((floor(2*L/5)+2)*P*A/D)/50)+2
     dano = max(1, floor(base*área*crítico*aleatório*afinidade*eficácia*passiva))
 
-Tipo independente: Físico > Místico > Energia > Físico; eficácia ×1,5 ou ×0,5; ×1 se igual. Afinidade ×1,25 se o tipo da manobra coincide com o atacante. Área ×0,75 se mais de um alvo; crítico base ×1,5 e chance 1/24; aleatório inteiro 85–100 dividido por 100. Status, passivas e redução de defesa podem afetar o dano. Barreiras temporárias não são o atributo Escudo. Potência de suporte é valor fixo de cura/barreira/bônus, não dano; barreira acumulada limitada a 60% dos PV máximos. Recarga real = max(1, ceil(recarga base × 100 / Velocidade efetiva)) ao executar a manobra.
+Tipo independente: Físico > Místico > Energia > Físico; eficácia ×1,5 ou ×0,5; ×1 se igual. Afinidade ×1,25 se o tipo da manobra coincide com o atacante. Área ×0,75 se mais de um alvo; crítico base ×1,5 e chance 1/24; aleatório inteiro 85–100 dividido por 100. Status, passivas e redução de defesa podem afetar o dano. Barreiras temporárias não são o atributo Escudo. Potência de suporte é valor fixo de cura/barreira/bônus, não dano; barreira acumulada limitada a 60% dos PV máximos. Recarga real = max(1, recarga base × 100 / Velocidade efetiva) ao executar a manobra.
 
 Nível 5–12; cada nível obtido por Postura fornece uma carta, nunca pontos de atributos. Duas manobras manuais começam desbloqueadas em 1★, com o básico também 1★. A carta desbloqueia 1★ ou aumenta até 5★ (inclusive o ataque básico). As cinco estrelas têm valores próprios. Não há cartas de aumento de atributos. O jogador não maximiza todas as manobras na mesma partida. Os seis atributos base somam 500; buffs e Proteção são modificadores temporários, não crescimento permanente. EXP não sobe no nível máximo.
 
@@ -470,3 +470,13 @@ O Godot recebe delta de quadro e integra o combate a cada 200 ms, com interpola�
 3.1.4: retratos aprovados de Krystal, Liz e Vikki em toda a interface. Mantidos os demais retratos e sprites, incluindo o de Yuina até aprovação. Mudança exclusivamente visual: nenhuma nova simulação é realizada; a versão 3.1.3 é a referência sintética, e as partidas humanas continuam registradas por versão.
 
 3.1.5: retrato fornecido pelo autor para Yuina, recortado para o mesmo formato dos outros sete retratos. Nenhuma alteração nas regras ou sprites de combate. Benchmark de referência 3.1.3.
+
+
+## Iniciativa e decisões situacionais (3.2.0)
+
+- Iniciativa compartilhada 0–100; 20 inicial, geração contínua de 1/s durante o combate, bônus por eventos de Posturas (ver catálogo POSTURE_BONUS; eventos frequentes 0,25–0,4, específicos 1–4). Os bônus são independentes de EXP e não param no nível máximo. A experiência e os atributos mantêm as regras existentes.
+- Implantar: 20; retirar: 10. Máximo quatro heróis vivos em campo; nenhuma espera artificial. Retirar não cura, não zera recargas, não ressuscita. Os oito mortos resultam em derrota mesmo com vidas na base. Escudos e estados continuam expirando na reserva. O botão Poupar básicos suspende os ataques automáticos pagos, mas não os gratuitos.
+- Cada manobra tem custo 0–3 e preparação de 0,2–1,8 s no catálogo, inclusive básicos (Soco e Chute gratuitos por exigirem contato; demais básicos 1). O custo e a recarga começam ao preparar; interrupção ou perda de alvo não reembolsa. Uma manual pode substituir um básico em preparação, com o gasto original mantido. A preparação é distinta da recarga e não é acelerada pela Velocidade.
+- Zangões exibem intenções com ícone, barra, animação circular, pop-up para especiais e linha de alvo nas especiais direcionadas. Atiradores e chefes priorizam heróis em preparação ou feridos; chicote interrompe preparações, pesados investem e se blindam, elite se blinda, batedores podem acelerar grupos, chefe anuncia autorreparo. Blindagem de 5 s reduz dano recebido pela metade. Autorreparo recupera 12% do PV máximo depois de preparar. Ataques carregados/investidas têm potência ×1,5 e investida/chicote aplicam paralisia se atingem PV. O dano básico inimigo foi recalibrado: potência anterior ×0,8 arredondada. Os atributos base e fórmulas de dano dos heróis não mudam.
+- Armadilha de Krystal permanece armada até 18 s e dispara uma vez, incluindo contra inimigo deslocado para o raio; Preparo e Campo de Força duram 5 s. Sentido de Perigo dura 3 s. Cúpula e Aura duram 4 s; as barreiras cessam no tempo ou ao consumir PV. Paralisia, telecinese, cúpula, furacão e outras manobras com controle duro interrompem preparações (chefes mantêm imunidade temporária após controle). Deathlock prende o alvo enquanto Vikki canaliza, impedindo-a de combar; interrupção solta o alvo. Retorno Temporal recupera somente dano dos últimos 4 s até o limite de potência. Resgate de Cory exige escolher o aliado e uma plataforma vazia, sem pagar implantação.
+- Dano e controle são resolvidos somente ao final da preparação; o alcance é revalidado. Ataques básicos permanecem automáticos e cartas/fichas pausam a partida. O custo e o tempo de preparação aparecem nas fichas e cartas.

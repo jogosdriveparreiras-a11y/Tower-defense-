@@ -1,6 +1,6 @@
-import { CURRENT_RELEASE,RELEASES } from "./lib/drago-version.js?v=3.1.5";
-import { sanitizeRecord } from "./lib/drago-record.js?v=3.1.5";
-import { summarizeVersions } from "./lib/drago-metrics.js?v=3.1.5";
+import { CURRENT_RELEASE,RELEASES } from "./lib/drago-version.js?v=3.2.0";
+import { sanitizeRecord } from "./lib/drago-record.js?v=3.2.0";
+import { summarizeVersions } from "./lib/drago-metrics.js?v=3.2.0";
 const API_URL=new URL("/api/drago",location.href).href;
 const PREFIX="frostguard:drago:run:";
 const root=document.getElementById("drago-dashboard"),status=document.getElementById("drago-status");
@@ -59,7 +59,7 @@ function capture(state){
     if(current&&state.tick===lastTick&&d.waves.length===lastWave&&outcome===current.outcome&&d.actions.length===current.actions.length&&d.choices.length===current.choices.length&&(d.casts?.length||0)===(current.casts?.length||0))return;
     const previousWave=lastWave;
     current=sanitizeRecord({id:runId,source,revision:++revision,version:CURRENT_RELEASE.version,protocol:CURRENT_RELEASE.protocol,
-      outcome,tick:state.tick,elapsedSeconds:state.elapsedSeconds,seed:state.seed,trace:d.trace,waves:d.waves,offers:d.offers,choices:d.choices,actions:d.actions.slice(0,2000),casts:(d.casts||[]).slice(0,2000),truncated:d.truncated},RELEASES);
+      outcome,tick:state.tick,elapsedSeconds:state.elapsedSeconds,seed:state.seed,trace:d.trace,waves:d.waves,offers:d.offers,choices:d.choices,actions:d.actions.slice(0,2000),casts:(d.casts||[]).slice(0,2000),truncated:d.truncated,tactics:d.tactics,defeatReason:d.defeatReason},RELEASES);
     lastTick=current.tick;lastWave=d.waves.length;
     putLocal({record:current,pending:true});
     if(revision===1||outcome!=="incomplete"||lastWave!==previousWave||state.estado==="PREP"||lastTick-lastQueued>=60){lastQueued=lastTick;void sync()}
@@ -145,22 +145,27 @@ function render(data){
         value.style.cssText="padding:6px;border-bottom:1px solid var(--border);min-width:100px";
       }
     }
-    element("p","Compare apenas colunas do mesmo protocolo e da mesma suíte. A versão 3.1.0 usa tempo contínuo e nova suíte; 3.0.0 preservava o motor anterior. FrostGuard pertence a outra suíte.",wrap);
+    element("p","Compare apenas colunas do mesmo protocolo e da mesma suíte. A versão 3.2.0 usa novas políticas de Iniciativa; 3.1.0 usa tempo contínuo; FrostGuard pertence a outra suíte. Diferenças entre suítes não isolam o efeito das regras.",wrap);
   }
   for(const v of [...data.versions].reverse()){
     const panel=element("section",undefined,root);panel.className="hero-card";
     const h=element("h3",v.release.version+" · "+v.release.date+" · "+v.release.protocol,panel);h.style.color="var(--gold)";
     element("p",v.release.note,panel);
     element("p",v.total+" runs observadas · "+v.regular+" encerramentos regulares · "+v.counts.success+" vitórias · "+v.counts.failure+" derrotas",panel);
+    if(v.tactics){
+      const t=v.tactics;
+      element("p","Médias por run · I gerada "+fmt(t.generated)+" (Posturas "+fmt(t.posture)+") · Básicos "+fmt(t.spent_basic)+" · Manobras "+fmt(t.spent_manual)+" · Implantação "+fmt(t.spent_deploy)+" · Retirada "+fmt(t.spent_withdraw)+" · Interrupções inimigas "+fmt(t.enemy_interrupts)+" · Heróis interrompidos "+fmt(t.hero_interrupts)+" · Mortes "+fmt(t.deaths),panel);
+    }
     if(v.byAgent){
       element("p","Políticas fixas · "+v.seedCount+" sementes idênticas por política · "+v.suite,panel);
       const wrap=element("div",undefined,panel);wrap.style.overflowX="auto";
       const agents=element("table",undefined,wrap);agents.style.cssText="width:100%;font-size:12px;border-collapse:collapse";
       const hr=element("tr",undefined,agents);
-      for(const x of ["Estratégia","N","Vitórias","Duração mediana","Vidas medianas"])element("th",x,hr);
+      for(const x of ["Estratégia","N","Vitórias","Duração mediana","Vidas medianas",...(v.tactics?["I manobras","I implantação","Interrupt. inimigas","Mortes"]:[])])element("th",x,hr);
       for(const a of v.byAgent){const r=element("tr",undefined,agents);
-        for(const x of [a.label,a.total,a.winRate===null?"N/A":(a.winRate*100).toFixed(1)+"%",fmt(a.medianTicks),fmt(a.medianLives)])element("td",String(x),r).style.cssText="padding:5px;border-bottom:1px solid var(--border)";
+        for(const x of [a.label,a.total,a.winRate===null?"N/A":(a.winRate*100).toFixed(1)+"%",fmt(a.medianTicks),fmt(a.medianLives),...(v.tactics?[fmt(a.tactics.spent_manual),fmt(a.tactics.spent_deploy),fmt(a.tactics.enemy_interrupts),fmt(a.tactics.deaths)]:[])])element("td",String(x),r).style.cssText="padding:5px;border-bottom:1px solid var(--border)";
       }
+      if(v.tactics)element("p","Colunas táticas: médias por partida. Iniciativa, Posturas, interrupções e mortes também ficam no arquivo bruto.",panel);
       const link=element("a","Baixar partidas sintéticas (JSONL.GZ)",panel);link.href=API_URL+"?archive="+encodeURIComponent(v.release.version);link.style.display="block";
     }
     const table=element("table",undefined,panel);table.style.cssText="width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed;overflow-wrap:anywhere";

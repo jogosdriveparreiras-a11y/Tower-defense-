@@ -10,6 +10,8 @@ var g
 var selected=""
 var targeting=""
 var deploying=""
+var inspected_enemy=-1
+var animation_clock=0.0
 var seen=0
 var pops=[]
 var attack_fx=[]
@@ -40,6 +42,7 @@ func unit_pos(unit):
 func _process(delta):
 	if g==null:
 		return
+	animation_clock+=delta
 	for e in g.enemies:
 		var p=Vector2(e.x,e.y)
 		visual_points[e.id]=visual_points.get(e.id,p).lerp(p,1.0-exp(-delta*12.0))
@@ -84,6 +87,7 @@ func update_battle():
 
 func clear_effects():
 	seen=0
+	inspected_enemy=-1
 	pops=[]
 	attack_fx=[]
 	hops={}
@@ -129,6 +133,13 @@ func _draw():
 			draw_circle(p,24*scale_factor,Color(0.035,0.12,0.17,0.85))
 			draw_arc(p,24*scale_factor,0,TAU,32,Color("#81dcca") if deploying!="" else Color("#b4dfd4"),2.7,true)
 			draw_string(font,p+Vector2(-10,5)*scale_factor,s.id,HORIZONTAL_ALIGNMENT_CENTER,-1,15*scale_factor,Color.WHITE)
+	# Persistent armed zones, distinct from one-shot attack effects.
+	for trap in g.traps:
+		var p=unit_pos(trap)
+		var radius=trap.radius*size.x/100.0
+		draw_circle(p,radius,Color(1,0.72,0.18,0.10))
+		draw_arc(p,radius,animation_clock,animation_clock+TAU*0.84,44,Color("#f1c55c"),2,true)
+		draw_string(font,p+Vector2(-30,4)*scale_factor,"ARM. %.0fs"%(trap.until-g.elapsed),HORIZONTAL_ALIGNMENT_CENTER,60*scale_factor,12*scale_factor,Color("#ffe3a2"))
 	# Enemy sprite depth order: lower Y on screen gets drawn later.
 	var sorted_enemies=g.enemies.duplicate()
 	sorted_enemies.sort_custom(func(a,b):return a.y>b.y)
@@ -143,8 +154,20 @@ func _draw():
 		draw_rect(Rect2(p+Vector2(-width/2,-extent.y*0.53),Vector2(width,5*scale_factor)),Color("#17202c"))
 		draw_rect(Rect2(p+Vector2(-width/2,-extent.y*0.53),Vector2(width*e.hp/float(e.hp_max),5*scale_factor)),Color("#fb727c"))
 		draw_circle(p+Vector2(extent.x*0.33,-extent.y*0.38),3.6*scale_factor,TYPES.get(e.type,Color.WHITE))
-		if e.stun>g.elapsed:
+		if e.stun>g.elapsed or e.grapple_owner!=null:
 			draw_arc(p,extent.x*0.37,0,TAU,35,Color("#fcf0a7"),2,true)
+		if e.armor_until>g.elapsed:
+			draw_arc(p,extent.x*0.47,0,TAU,35,Color("#77c9ff"),3,true)
+		if e.rush_until>g.elapsed:
+			draw_arc(p,extent.x*0.42,animation_clock*4,animation_clock*4+PI,35,Color("#f9da61"),3,true)
+		if e.id==inspected_enemy:
+			draw_arc(p,extent.x*0.54,0,TAU,35,Color.WHITE,2,true)
+		if not e.intent.is_empty():
+			draw_intent(e.intent,p,extent.x*0.55,scale_factor,true)
+			if e.intent.mode!="basic" and e.intent.target!=null and g.heroes.has(e.intent.target):
+				var target=g.heroes[e.intent.target]
+				if target.slot!=null:
+					draw_dashed_line(p,unit_pos(target),Color(1,0.42,0.24,0.75),2*scale_factor,8*scale_factor)
 	for h in g.active():
 		var p=unit_pos(h)
 		var hop=sin(hops.get(h.id,0.0)/0.65*PI)*14*scale_factor
@@ -164,6 +187,12 @@ func _draw():
 			draw_circle(p+Vector2(22,-28)*scale_factor,5*scale_factor,Color("#80ff9d"))
 		if g.disabled(h):
 			draw_circle(p+Vector2(-22,-27)*scale_factor,5*scale_factor,Color("#ffcb65"))
+		if h.shield>0:
+			draw_arc(p,31*scale_factor,0,TAU,40,Color("#6ce5ff"),2,true)
+		if not h.intent.is_empty():
+			draw_intent(h.intent,p,35*scale_factor,scale_factor,false)
+		elif not h.channel.is_empty():
+			draw_intent(h.channel,p,35*scale_factor,scale_factor,false)
 	for fx in attack_fx:
 		draw_attack_fx(fx,scale_factor)
 	for pop in pops:
@@ -176,6 +205,21 @@ func _draw():
 		c.a=opacity
 		draw_string_outline(font,text_pos,pop.text,HORIZONTAL_ALIGNMENT_CENTER,124*scale_factor,16*scale_factor,3,Color(0.02,0.04,0.08,opacity))
 		draw_string(font,text_pos,pop.text,HORIZONTAL_ALIGNMENT_CENTER,124*scale_factor,16*scale_factor,c)
+
+func draw_intent(i,p,r,s,is_enemy):
+	var color=Color("#ffb56b") if is_enemy else Color("#68e7fa")
+	var progress=clampf((g.elapsed-i.start)/maxf(0.01,i.end-i.start),0,1)
+	var angle=animation_clock*5.0
+	draw_arc(p,r,angle,angle+PI*1.25,32,Color(color.r,color.g,color.b,0.5+0.3*sin(animation_clock*6)),2.5*s,true)
+	var width=54*s
+	var origin=p+Vector2(-width/2,-r-12*s)
+	draw_rect(Rect2(origin,Vector2(width,6*s)),Color("#19212a"))
+	draw_rect(Rect2(origin,Vector2(width*progress,6*s)),color)
+	var mode=i.get("mode","")
+	var symbol={"repair":"+","armor":"◇","heavy":"!","charge":"»","interrupt":"⚡","formation":"↑","basic":"·"}.get(mode,"◷")
+	var font=ThemeDB.fallback_font
+	draw_string_outline(font,p+Vector2(-18,-r-16*s),symbol,HORIZONTAL_ALIGNMENT_CENTER,36,17*s,3,Color("#111b25"))
+	draw_string(font,p+Vector2(-18,-r-16*s),symbol,HORIZONTAL_ALIGNMENT_CENTER,36,17*s,color)
 
 func _gui_input(event):
 	if g==null:
@@ -214,7 +258,18 @@ func _gui_input(event):
 			if closest!=null:
 				slot_pressed.emit(closest.id)
 			else:
-				area_pressed.emit(p)
+				var enemy=null
+				var distance=reach*1.55
+				for e in g.enemies:
+					var v=visual_points.get(e.id,Vector2(e.x,e.y))
+					var d=click.distance_to(pos_xy(v.x,v.y))
+					if d<distance:
+						distance=d
+						enemy=e
+				if enemy!=null and targeting=="":
+					enemy_pressed.emit(enemy.id)
+				else:
+					area_pressed.emit(p)
 		accept_event()
 
 # Each move chooses a distinct visual profile, independent of its damage category.

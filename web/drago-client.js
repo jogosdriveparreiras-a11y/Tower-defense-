@@ -1,6 +1,6 @@
-import { CURRENT_RELEASE,RELEASES } from "./lib/drago-version.js?v=3.1.2";
-import { sanitizeRecord } from "./lib/drago-record.js?v=3.1.2";
-import { summarizeVersions } from "./lib/drago-metrics.js?v=3.1.2";
+import { CURRENT_RELEASE,RELEASES } from "./lib/drago-version.js?v=3.1.3";
+import { sanitizeRecord } from "./lib/drago-record.js?v=3.1.3";
+import { summarizeVersions } from "./lib/drago-metrics.js?v=3.1.3";
 const API_URL=new URL("/api/drago",location.href).href;
 const PREFIX="frostguard:drago:run:";
 const root=document.getElementById("drago-dashboard"),status=document.getElementById("drago-status");

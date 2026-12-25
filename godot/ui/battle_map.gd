@@ -12,6 +12,7 @@ var targeting=""
 var deploying=""
 var seen=0
 var pops=[]
+var attack_fx=[]
 var hops={}
 var ready_before={}
 var visual_points={}
@@ -41,13 +42,16 @@ func _process(delta):
 		return
 	for e in g.enemies:
 		var p=Vector2(e.x,e.y)
-		visual_points[e.id]=visual_points.get(e.id,p).lerp(p,min(1.0,delta*5))
+		visual_points[e.id]=visual_points.get(e.id,p).lerp(p,1.0-exp(-delta*12.0))
 	for key in visual_points.keys():
 		if not g.enemies.any(func(e):return e.id==key):
 			visual_points.erase(key)
 	for pop in pops:
 		pop.age+=delta
 	pops=pops.filter(func(pop):return pop.age<0.85)
+	for fx in attack_fx:
+		fx.age+=delta
+	attack_fx=attack_fx.filter(func(fx):return fx.age<fx.travel+0.45)
 	for key in hops.keys():
 		hops[key]=max(0.0,hops[key]-delta)
 	queue_redraw()
@@ -61,13 +65,16 @@ func update_battle():
 			var attacker=ev.get("attacker",ev.get("hero"))
 			if attacker!=null:
 				hops[attacker]=0.38
+		var delay=0.0
+		if ev.kind=="hit" or ev.kind=="cast":
+			delay=emit_attack_fx(ev)
 		if ev.kind in ["hit","status"]:
 			var text=ev.get("label","")
 			var color=Color("#6dffb7")
 			if ev.kind=="hit":
 				text="Bloqueado" if ev.damage==0 else "−%d%s"%[ev.damage,"!" if ev.critical else ""]
 				color=Color("#fff2b0") if ev.critical else (Color("#ff8079") if ev.effectiveness>1 else Color("#aacfe7"))
-			pops.append({"x":ev.x,"y":ev.y,"text":text,"color":color,"age":0.0,"kind":ev.kind,"effect":ev.get("effect","impact")})
+			pops.append({"x":ev.x,"y":ev.y,"text":text,"color":color,"age":-delay,"kind":ev.kind,"effect":ev.get("effect","impact")})
 	for h in g.heroes.values():
 		var ready=g.ready_hero(h)
 		if ready and not ready_before.get(h.id,false):
@@ -78,6 +85,7 @@ func update_battle():
 func clear_effects():
 	seen=0
 	pops=[]
+	attack_fx=[]
 	hops={}
 	ready_before={}
 	visual_points={}
@@ -135,7 +143,7 @@ func _draw():
 		draw_rect(Rect2(p+Vector2(-width/2,-extent.y*0.53),Vector2(width,5*scale_factor)),Color("#17202c"))
 		draw_rect(Rect2(p+Vector2(-width/2,-extent.y*0.53),Vector2(width*e.hp/float(e.hp_max),5*scale_factor)),Color("#fb727c"))
 		draw_circle(p+Vector2(extent.x*0.33,-extent.y*0.38),3.6*scale_factor,TYPES.get(e.type,Color.WHITE))
-		if e.stun>g.tick:
+		if e.stun>g.elapsed:
 			draw_arc(p,extent.x*0.37,0,TAU,35,Color("#fcf0a7"),2,true)
 	for h in g.active():
 		var p=unit_pos(h)
@@ -156,14 +164,13 @@ func _draw():
 			draw_circle(p+Vector2(22,-28)*scale_factor,5*scale_factor,Color("#80ff9d"))
 		if g.disabled(h):
 			draw_circle(p+Vector2(-22,-27)*scale_factor,5*scale_factor,Color("#ffcb65"))
+	for fx in attack_fx:
+		draw_attack_fx(fx,scale_factor)
 	for pop in pops:
+		if pop.age<0:
+			continue
 		var p=pos_xy(pop.x,pop.y)
 		var opacity=clamp(1.0-pop.age/0.85,0.0,1.0)
-		if pop.kind=="hit" and pop.age<0.36:
-			var radius=(10+pop.age*60)*scale_factor
-			var c=Color("#ffdf93") if pop.effect=="slash" else (Color("#78ffdc") if pop.effect=="energy" else Color("#cf9aff") if pop.effect=="mystic" else Color("#ffd4ae"))
-			c.a=1.0-pop.age/0.36
-			draw_arc(p,radius,0.2,5.6,32,c,5*scale_factor,true)
 		var text_pos=p+Vector2(-62,-36-pop.age*38)*scale_factor
 		var c=pop.color
 		c.a=opacity
@@ -209,3 +216,127 @@ func _gui_input(event):
 			else:
 				area_pressed.emit(p)
 		accept_event()
+
+# Each move chooses a distinct visual profile, independent of its damage category.
+const FX_PROFILES={
+	"pistol":"bullet","inferner":"heavy_bullet","trap":"trap","rescue":"shield",
+	"arrow":"arrow","solar":"solar_arrow","paralysis":"rune","hercules":"buff","voodoo":"curse",
+	"wrestle":"fist","swing":"throw","dome":"fire_dome","deathlock":"grapple","cannon":"fireball",
+	"shuriken":"shuriken","vision":"shield","premonition":"time_rune","rewind":"heal",
+	"push":"psychic","forcefield":"shield","telekinesis":"psychic","crush":"shockwave",
+	"kick":"kick","fuzilar":"energy_bolt","remote":"teleport","evacuate":"teleport",
+	"slash":"slash","katana":"red_slash","repulsion":"dark_slash","life":"life_slash","drake":"red_slash",
+	"palm":"wind","shear":"wind_blade","yin":"heal","hurricane":"wind_dome",
+	"enemy_baton":"fist","enemy_whip":"electric","enemy_shot":"bullet","enemy_blade":"slash","enemy_cannon":"energy_bolt"}
+const FX_PROJECTILES=["bullet","heavy_bullet","arrow","solar_arrow","shuriken","fireball","psychic","energy_bolt","wind","wind_blade","electric"]
+
+func emit_attack_fx(ev):
+	var skill=ev.get("skill","")
+	var style=FX_PROFILES.get(skill,ev.get("effect","impact"))
+	# An offensive manual produces hit events already, so only add cast-only support/area aura.
+	if ev.kind=="cast":
+		var move=g.D.SKILLS.get(skill,{})
+		if move.get("kind","") not in ["heal","shield","buff","dome"] and move.get("target","")!="area":
+			return 0.0
+		if move.get("target","")=="area" and style not in ["trap","shockwave","time_rune","dark_slash","wind_blade"]:
+			return 0.0
+	var from=Vector2(ev.get("from_x",ev.x),ev.get("from_y",ev.y))
+	var to=Vector2(ev.x,ev.y)
+	var travel=0.0
+	if style in FX_PROJECTILES:
+		travel=clampf(from.distance_to(to)/95.0,0.12,0.45)
+	attack_fx.append({"style":style,"from":from,"to":to,"age":0.0,"travel":travel,"critical":ev.get("critical",false)})
+	return travel
+
+func fx_color(style):
+	if style in ["bullet","heavy_bullet","fist","kick","throw","grapple","trap"]:return Color("#ffe6aa")
+	if style in ["arrow","solar_arrow","fireball","fire_dome"]:return Color("#ff9a40")
+	if style in ["red_slash","life_slash","dark_slash"]:return Color("#f54c65") if style!="dark_slash" else Color("#b76bff")
+	if style in ["psychic","curse","rune","time_rune","teleport"]:return Color("#c5a0ff")
+	if style in ["heal","buff","shield","wind","wind_blade","wind_dome"]:return Color("#79ffd3")
+	if style in ["slash","shuriken"]:return Color("#e3f5ff")
+	return Color("#7df3ff")
+
+func star_blade(at,r,angle,c):
+	var points=PackedVector2Array()
+	for n in range(8):
+		var a=angle+n*TAU/8.0
+		points.append(at+Vector2.from_angle(a)*r*(1.0 if n%2==0 else 0.35))
+	draw_colored_polygon(points,c)
+
+func draw_attack_fx(fx,s):
+	var a=pos_xy(fx.from.x,fx.from.y)
+	var b=pos_xy(fx.to.x,fx.to.y)
+	var style=fx.style
+	var c=fx_color(style)
+	var dir=(b-a).normalized()
+	if dir.length_squared()<0.01:dir=Vector2.RIGHT
+	var normal=dir.orthogonal()
+	if fx.travel>0 and fx.age<fx.travel:
+		var t=clampf(fx.age/fx.travel,0.0,1.0)
+		var p=a.lerp(b,t)
+		if style in ["bullet","heavy_bullet"]:
+			draw_line(p-dir*minf(36*s,p.distance_to(a)),p,c,4*s,true)
+			draw_circle(p,3*s,Color.WHITE)
+			if t<0.18:star_blade(a,12*s,t*7,c)
+		elif style in ["arrow","solar_arrow"]:
+			draw_line(p-dir*23*s,p,c,3*s,true)
+			draw_colored_polygon(PackedVector2Array([p+dir*6*s,p-dir*3*s+normal*5*s,p-dir*3*s-normal*5*s]),Color.WHITE)
+			if style=="solar_arrow":draw_circle(p,8*s,Color(1.0,0.65,0.1,0.3))
+		elif style=="shuriken":
+			star_blade(p,10*s,fx.age*35,c)
+			draw_circle(p,2*s,Color("#2e526c"))
+		elif style=="electric":
+			var bolt=PackedVector2Array()
+			for i in range(7):
+				bolt.append(a.lerp(p,i/6.0)+normal*sin(i*13.0+fx.age*70)*6*s*sin(i*PI/6))
+			draw_polyline(bolt,c,3*s,true)
+		elif style in ["wind","wind_blade"]:
+			draw_arc(p,11*s,dir.angle()-1.1,dir.angle()+1.1,20,c,4*s,true)
+			draw_arc(p-dir*8*s,8*s,dir.angle()-0.9,dir.angle()+0.9,16,Color(0.7,1,0.94,0.45),2*s,true)
+		else:
+			draw_line(a.lerp(b,maxf(0,t-0.35)),p,Color(c.r,c.g,c.b,0.38),6*s,true)
+			draw_circle(p,(11 if style=="fireball" else 7)*s,Color(c.r,c.g,c.b,0.3))
+			draw_circle(p,5*s,c)
+			draw_circle(p,2*s,Color.WHITE)
+		return
+	var t=clampf((fx.age-fx.travel)/0.45,0.0,1.0)
+	c.a=1.0-t
+	if style in ["slash","red_slash","dark_slash","life_slash","wind_blade"]:
+		var angle=dir.angle()
+		var r=(13+t*18)*s
+		draw_arc(b,r,angle-1.8+t*2.4,angle+1.0+t*2.4,32,c,6*s,true)
+		draw_arc(b,r-5*s,angle-1.7+t*2.4,angle+0.8+t*2.4,28,Color(1,1,1,1-t),2*s,true)
+	elif style in ["fireball","fire_dome"]:
+		var radius=(12+t*(35 if style=="fire_dome" else 20))*s
+		draw_circle(b,radius,Color(1,0.25,0.06,(1-t)*0.2))
+		for i in range(8):
+			var v=Vector2.from_angle(i*TAU/8+0.4*t)
+			draw_circle(b+v*radius,5*s*(1-t)+2*s,c)
+		draw_arc(b,radius,0,TAU,40,c,3*s,true)
+	elif style in ["heal","buff","shield"]:
+		var center=b+Vector2(0,-10*s)
+		draw_circle(center,19*s,Color(c.r,c.g,c.b,0.16*(1-t)))
+		draw_arc(center,(15+10*t)*s,0,TAU,40,c,3*s,true)
+		if style=="heal":
+			draw_line(center-Vector2(6,0)*s,center+Vector2(6,0)*s,c,3*s,true)
+			draw_line(center-Vector2(0,6)*s,center+Vector2(0,6)*s,c,3*s,true)
+		else:
+			for i in range(3):draw_arc(center,(9+5*i)*s,0,TAU,20,c,1*s,true)
+	elif style in ["rune","curse","time_rune","teleport","psychic"]:
+		var r=(10+t*23)*s
+		draw_arc(b,r,0,TAU,36,c,2*s,true)
+		for i in range(6):
+			var v=Vector2.from_angle(i*TAU/6+t)
+			draw_line(b+v*r*0.55,b+v*r,c,2*s,true)
+		if style=="teleport":
+			draw_arc(a,r,0,TAU,36,c,3*s,true)
+	elif style in ["throw","grapple","kick","fist","trap","shockwave","wind_dome"]:
+		var r=(6+t*(35 if style in ["shockwave","wind_dome"] else 23))*s
+		draw_arc(b,r,0,TAU,30,c,3*s,true)
+		for i in range(7):
+			var v=Vector2.from_angle(i*TAU/7)
+			draw_line(b+v*r*0.6,b+v*r*1.25,c,2*s,true)
+	else:
+		star_blade(b,(5+15*t)*s,t*5,c)
+		draw_arc(b,(8+14*t)*s,0,TAU,24,c,2*s,true)

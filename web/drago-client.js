@@ -1,6 +1,6 @@
-import { CURRENT_RELEASE,RELEASES } from "./lib/drago-version.js?v=3.0.0";
-import { sanitizeRecord } from "./lib/drago-record.js?v=3.0.0";
-import { summarizeVersions } from "./lib/drago-metrics.js?v=3.0.0";
+import { CURRENT_RELEASE,RELEASES } from "./lib/drago-version.js?v=3.1.0";
+import { sanitizeRecord } from "./lib/drago-record.js?v=3.1.0";
+import { summarizeVersions } from "./lib/drago-metrics.js?v=3.1.0";
 const API_URL=new URL("/api/drago",location.href).href;
 const PREFIX="frostguard:drago:run:";
 const root=document.getElementById("drago-dashboard"),status=document.getElementById("drago-status");
@@ -59,7 +59,7 @@ function capture(state){
     if(current&&state.tick===lastTick&&d.waves.length===lastWave&&outcome===current.outcome&&d.actions.length===current.actions.length&&d.choices.length===current.choices.length&&(d.casts?.length||0)===(current.casts?.length||0))return;
     const previousWave=lastWave;
     current=sanitizeRecord({id:runId,source,revision:++revision,version:CURRENT_RELEASE.version,protocol:CURRENT_RELEASE.protocol,
-      outcome,tick:state.tick,seed:state.seed,trace:d.trace,waves:d.waves,offers:d.offers,choices:d.choices,actions:d.actions.slice(0,2000),casts:(d.casts||[]).slice(0,2000),truncated:d.truncated},RELEASES);
+      outcome,tick:state.tick,elapsedSeconds:state.elapsedSeconds,seed:state.seed,trace:d.trace,waves:d.waves,offers:d.offers,choices:d.choices,actions:d.actions.slice(0,2000),casts:(d.casts||[]).slice(0,2000),truncated:d.truncated},RELEASES);
     lastTick=current.tick;lastWave=d.waves.length;
     putLocal({record:current,pending:true});
     if(revision===1||outcome!=="incomplete"||lastWave!==previousWave||state.estado==="PREP"||lastTick-lastQueued>=60){lastQueued=lastTick;void sync()}
@@ -140,7 +140,7 @@ function render(data){
         value.style.cssText="padding:6px;border-bottom:1px solid var(--border);min-width:100px";
       }
     }
-    element("p","Compare apenas colunas do mesmo protocolo e da mesma suíte. A migração 3.0.0 preserva o motor comportamental (800 trajetórias conferidas); as versões FrostGuard são outra suíte.",wrap);
+    element("p","Compare apenas colunas do mesmo protocolo e da mesma suíte. A versão 3.1.0 usa tempo contínuo e nova suíte; 3.0.0 preservava o motor anterior. FrostGuard pertence a outra suíte.",wrap);
   }
   for(const v of [...data.versions].reverse()){
     const panel=element("section",undefined,root);panel.className="hero-card";

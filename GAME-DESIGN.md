@@ -1,4 +1,4 @@
-# Gakko Chikara TD — 3.0.0
+# Gakko Chikara TD — 3.1.0
 
 Os valores numéricos são adaptações para TD, não a transcrição das fichas do RPG.
 
@@ -456,3 +456,7 @@ Regenerar index.html e frost.html com python game/build_html.py, executar npm te
 ## Migração 3.0.0
 
 Regras e dados de 2.2.1 portados para Godot com a mesma lógica de combate e políticas sintéticas; veja `godot/core/data.gd`, `godot/core/engine.gd` e `godot/tools/benchmark.gd`. A interface de combate é construída por controles, cena, desenhos e animações nativos do Godot. O painel Balanceamento continua Web. O relatório de paridade não implica igualdade visual.
+
+## Tempo real (3.1.0)
+
+O Godot recebe delta de quadro e integra o combate a cada 200 ms, com interpolação visual independente. A recarga base × 100 / Velocidade tem mínimo 1 s e não é arredondada ao segundo inteiro; a disponibilidade é verificada na integração. Implantação e retorno continuam em 30 s, quatro bloqueios por defensor. Processos por segundo conservam sua cadência. As cartas de evolução ficam sobre o mapa em uma linha com retrato do dono e efeito/atributos. Retratos indisponíveis por implantação/recarga são escurecidos. Cada manobra define perfil animado próprio (tiros, flechas, shuriken, cortes, golpes, fogo, ondas, teletransporte, escudos, cura etc.). Projéteis são feedback visual, não modificam a resolução do dano.

@@ -4,7 +4,12 @@ const D = preload("res://core/data.gd")
 const RNG = preload("res://core/rng.gd")
 var seed_value
 var rng
-var tick
+var elapsed: float = 0.0
+var tick: int = 0 # DRAGO sample index in seconds, never combat clock
+var substeps: int = 0
+var delta_bank: float = 0.0
+const HZ = 5
+const STEP = 1.0 / HZ
 var estado
 var vidas
 var onda_idx
@@ -88,7 +93,7 @@ static func effectiveness(move_type,target_type):
 	return 1.5 if D.BEATS[move_type] == target_type else (0.5 if D.BEATS[target_type] == move_type else 1.0)
 
 static func cooldown(base,speed):
-	return max(1,ceili(base*100.0/max(1,speed)))
+	return max(1.0,base*100.0/max(1,speed))
 
 static func rank_skill(move,rank = 1):
 	return move.ranks[clampi(int(rank),1,5)-1] if move.has("ranks") else move
@@ -119,7 +124,10 @@ static func dist(a,b):
 func reset(value=42):
 	seed_value = int(value)
 	rng = RNG.new(seed_value)
+	elapsed = 0.0
 	tick = 0
+	substeps = 0
+	delta_bank = 0.0
 	estado = "PREP"
 	vidas = 20
 	onda_idx = 0
@@ -157,7 +165,7 @@ func reset(value=42):
 	wave_start = 0
 
 func event(message):
-	log_events.append("T%d · %s" % [tick,message])
+	log_events.append("%05.1f s · %s" % [elapsed,message])
 	if log_events.size() > 100:
 		log_events.pop_front()
 
@@ -167,21 +175,21 @@ func active():
 func can_deploy(hid,sid):
 	var h = heroes.get(hid)
 	var s = slots.get(sid)
-	return h != null and s != null and h.slot == null and s.hero == null and tick >= max(next_deploy,h.respawn_at) and estado in ["PREP","EM_ONDA"]
+	return h != null and s != null and h.slot == null and s.hero == null and elapsed+0.000001 >= max(next_deploy,h.respawn_at) and estado in ["PREP","EM_ONDA"]
 
 func place_hero(sid,hid):
 	if not can_deploy(hid,sid):
 		return false
 	var h = heroes[hid]
 	var s = slots[sid]
-	h.merge({"slot":sid,"x":s.x,"y":s.y,"hp":h.hp_max,"shield":0,"buff":0,"buff_until":0,"basic_at":tick,"immune_until":0,"negative":{}},true)
+	h.merge({"slot":sid,"x":s.x,"y":s.y,"hp":h.hp_max,"shield":0,"buff":0,"buff_until":0,"basic_at":elapsed,"immune_until":0,"negative":{}},true)
 	for m in h.moves:
-		m.ready_at = max(tick,m.ready_at)
+		m.ready_at = max(elapsed,m.ready_at)
 	s.hero = hid
 	sync_protection()
-	next_deploy = tick + D.DEPLOY_DELAY
+	next_deploy = elapsed + D.DEPLOY_DELAY
 	committed[hid] = true
-	drago_actions.append([tick,"place",sid,hid])
+	drago_actions.append([floori(elapsed),"place",sid,hid])
 	event(h.name+" entrou em combate.")
 	if estado == "PREP":
 		estado = "EM_ONDA"
@@ -190,11 +198,11 @@ func place_hero(sid,hid):
 	return true
 
 func start_wave():
-	wave_start = tick
+	wave_start = elapsed
 	next_wave_at = null
 	pending = []
 	for i in range(D.WAVES[onda_idx].size()):
-		pending.append([tick+2+i*4,rng.choice(D.ROUTES.keys()),D.WAVES[onda_idx][i]])
+		pending.append([elapsed+2+i*4,rng.choice(D.ROUTES.keys()),D.WAVES[onda_idx][i]])
 	if pending.size() > 1:
 		pending[0][1] = "oeste"
 		pending[1][1] = "norte"
@@ -204,14 +212,14 @@ func start_wave():
 		formation.append({"slot":s.id,"hero":s.hero})
 	for h in active():
 		policies[h.id] = h.moves.map(func(m): return [m.id,m.level,D.SKILLS[m.id].target])
-	drago_waves.append({"wave":onda_idx+1,"tick":tick,"formation":formation,"policies":policies})
+	drago_waves.append({"wave":onda_idx+1,"tick":floori(elapsed),"formation":formation,"policies":policies})
 	event("Onda %d começou." % (onda_idx+1))
 
 func spawn(kind,route):
 	var d = D.ENEMY[kind].duplicate(true)
 	serial += 1
 	var p = point(route,0)
-	d.merge({"id":serial,"kind":kind,"hp_max":d.hp,"route":route,"p":0.0,"x":p[0],"y":p[1],"blocked":null,"bypass":[],"stun":0,"slow":0,"attack_at":tick+1,"control_at":0,"bleed_until":0,"bleed":0,"bleed_owner":null,"weaken":0,"weaken_until":0,"passive_at":tick if d.passive=="adaptive" else tick+10},true)
+	d.merge({"id":serial,"kind":kind,"hp_max":d.hp,"route":route,"p":0.0,"x":p[0],"y":p[1],"blocked":null,"bypass":[],"stun":0,"slow":0,"attack_at":elapsed+1,"control_at":0,"bleed_until":0,"bleed_at":0,"bleed":0,"bleed_owner":null,"weaken":0,"weaken_until":0,"passive_at":elapsed if d.passive=="adaptive" else elapsed+10},true)
 	enemies.append(d)
 	for h in active():
 		if h.id == "yuina":
@@ -226,7 +234,7 @@ func threshold(h):
 
 func combat_event(kind,payload):
 	event_serial += 1
-	var row = {"id":event_serial,"kind":kind,"tick":tick}
+	var row = {"id":event_serial,"kind":kind,"time":elapsed}
 	row.merge(payload)
 	events.append(row)
 
@@ -238,7 +246,7 @@ func sync_protection():
 	var count = 0
 	if v.slot != null:
 		for h in active():
-			if h.id != "vikki" and h.negative.values().any(func(t):return t>tick):
+			if h.id != "vikki" and h.negative.values().any(func(t):return t>elapsed):
 				count += 1
 	var multiplier = 1.0+0.01*v.level*count
 	var old = v.hp_max
@@ -255,13 +263,13 @@ func passive_note(h):
 
 func add_status(h,status_name,duration):
 	if h.slot != null and h.hp > 0:
-		h.negative[status_name] = max(h.negative.get(status_name,0),tick+duration)
+		h.negative[status_name] = max(h.negative.get(status_name,0),elapsed+duration)
 		status_event(h,status_name)
 		sync_protection()
 
 func disabled(h):
 	for k in ["Paralisia","Confusão","Medo","Pânico"]:
-		if h.negative.get(k,0)>tick:
+		if h.negative.get(k,0)>elapsed:
 			return true
 	return false
 
@@ -280,11 +288,11 @@ func attack_damage(a,d,s,rank=1,spread=false):
 		modifier *= 1+a.fanatic_bonus/100.0
 	if passive == "heroic" and d.level > a.level:
 		modifier *= 1+0.01*a.level
-	if a.get("weaken_until",0)>tick:
+	if a.get("weaken_until",0)>elapsed:
 		modifier *= 1-a.weaken/100.0
 	var critical = rng.random()<critical_chance
 	var roll = rng.randint(85,100)
-	var buff = a.get("buff",0) if m.category == D.IMPACT and tick < a.get("buff_until",0) else 0
+	var buff = a.get("buff",0) if m.category == D.IMPACT and elapsed < a.get("buff_until",0) else 0
 	return [damage_value(a,d,m,1,roll,critical,spread,buff,modifier,crit_boost),critical]
 
 func kill_enemy(h,e):
@@ -294,37 +302,37 @@ func kill_enemy(h,e):
 		h.fanatic_bonus += h.level
 		status_event(h,"Fanático +%d%%" % h.fanatic_bonus)
 
-func hit(h,e,s,rank=1,spread=false):
+func hit(h,e,s,rank=1,spread=false,skill_id=""):
 	if e.hp<=0:
 		return 0
 	var m = rank_skill(s,rank)
 	var result = attack_damage(h,e,m,1,spread)
 	var dmg = result[0]
-	if e.passive=="adaptive" and tick>=e.passive_at:
+	if e.passive=="adaptive" and elapsed>=e.passive_at:
 		dmg = max(1,floori(dmg/2.0))
-		e.passive_at = tick+8
+		e.passive_at = elapsed+8
 	var before = e.hp
 	e.hp = max(0,before-dmg)
 	var actual = before-e.hp
-	combat_event("hit",{"attacker":h.id,"target":e.id,"x":e.x,"y":e.y,"damage":actual,"effect":m.effect,"critical":result[1],"type":m.type,"effectiveness":effectiveness(m.type,e.type)})
+	combat_event("hit",{"attacker":h.id,"target":e.id,"x":e.x,"y":e.y,"damage":actual,"effect":m.effect,"skill":h.basic_id if skill_id=="" else skill_id,"from_x":h.x,"from_y":h.y,"critical":result[1],"type":m.type,"effectiveness":effectiveness(m.type,e.type)})
 	xp(h,{"krystal":2,"liz":2,"vikki":1,"yuina":1,"tenma":2,"cory":2,"matt":2,"james":1}[h.id])
 	if e.hp <= 0:
 		kill_enemy(h,e)
 	elif m.get("bleed_chance",0)>0 and rng.random()<m.bleed_chance/100.0:
-		e.merge({"bleed_until":tick+m.bleed_duration,"bleed":m.bleed,"bleed_owner":h.id},true)
+		e.merge({"bleed_until":elapsed+m.bleed_duration,"bleed_at":elapsed+1.0,"bleed":m.bleed,"bleed_owner":h.id},true)
 		status_event(e,"Ferido")
 	if e.hp>0 and m.get("weaken",0)>0:
 		e.weaken = m.weaken
-		e.weaken_until = tick+m.duration
+		e.weaken_until = elapsed+m.duration
 	return actual
 
 func remove_hero(h):
 	var sid = h.slot
 	slots[sid].hero = null
 	h.slot = null
-	h.respawn_at = tick+D.DEPLOY_DELAY
+	h.respawn_at = elapsed+D.DEPLOY_DELAY
 	h.negative = {}
-	drago_actions.append([tick,"remove",sid,h.id])
+	drago_actions.append([floori(elapsed),"remove",sid,h.id])
 	event(h.name+" caiu. Retorno em 30 s.")
 	for e in enemies:
 		if e.blocked==h.id:
@@ -351,7 +359,7 @@ func hurt(h,dmg,attacker=null,move=null,crit=false):
 	var before=h.hp
 	h.hp=max(0,before-remaining)
 	var actual=before-h.hp
-	combat_event("hit",{"attacker":attacker.id if attacker!=null else null,"target":h.id,"x":h.x,"y":h.y,"damage":actual,"effect":move.effect if move!=null else "impact","critical":crit,"type":move.type if move!=null else D.PHYSICAL,"effectiveness":effectiveness(move.type,h.type) if move!=null else 1})
+	combat_event("hit",{"attacker":attacker.id if attacker!=null else null,"target":h.id,"x":h.x,"y":h.y,"damage":actual,"effect":move.effect if move!=null else "impact","skill":attacker.basic_id if attacker!=null else "","from_x":attacker.x if attacker!=null else h.x,"from_y":attacker.y if attacker!=null else h.y,"critical":crit,"type":move.type if move!=null else D.PHYSICAL,"effectiveness":effectiveness(move.type,h.type) if move!=null else 1})
 	if actual>0 and h.id=="vikki":
 		xp(h,max(1,int(actual/3.0)))
 	if h.hp<=0:
@@ -370,7 +378,7 @@ func recoil(h,pct):
 		remove_hero(h)
 
 func is_ready(h,m):
-	return h.slot!=null and h.hp>0 and tick>=m.ready_at and not disabled(h)
+	return h.slot!=null and h.hp>0 and elapsed+0.000001>=m.ready_at and not disabled(h)
 
 func valid_target(h,m,target):
 	var s=rank_skill(D.SKILLS[m.id],m.level)
@@ -429,7 +437,7 @@ func cast(hid,mid,target):
 		else:
 			actual=power
 			a.buff=power
-			a.buff_until=tick+duration
+			a.buff_until=elapsed+duration
 		if s.get("cleanse",false) and not a.negative.is_empty():
 			a.negative={}
 			sync_protection()
@@ -441,35 +449,35 @@ func cast(hid,mid,target):
 		if kind=="dome":
 			h.shield=min(ceili(h.hp_max*0.6),h.shield+s.barrier)
 		for e in targets:
-			var actual=hit(h,e,s,1,targets.size()>1) if power>0 else 0
+			var actual=hit(h,e,s,1,targets.size()>1,mid) if power>0 else 0
 			if e.hp<=0:
 				continue
 			if kind in ["slow","stun","knockback","dome"]:
 				xp(h,4)
 				if kind=="slow":
-					e.slow=max(e.slow,tick+duration)
+					e.slow=max(e.slow,elapsed+duration)
 				elif e.kind=="boss":
-					if tick>=e.control_at:
-						var end=tick+min(3,duration)
+					if elapsed>=e.control_at:
+						var end=elapsed+min(3,duration)
 						e.stun=max(e.stun,end)
 						e.control_at=end+5
 				elif kind=="stun":
-					e.stun=max(e.stun,tick+duration)
+					e.stun=max(e.stun,elapsed+duration)
 				else:
 					e.p=max(0,e.p-s.knock)
 					var p=point(e.route,e.p)
 					e.x=p[0]
 					e.y=p[1]
 					e.blocked=null
-					e.stun=max(e.stun,tick+duration)
+					e.stun=max(e.stun,elapsed+duration)
 			if kind=="drain":
 				h.hp=min(h.hp_max,h.hp+floori(actual*s.drain/100.0))
 		if not targets.is_empty():
 			xp(h,4)
-	m.ready_at=tick+cooldown(s.cd,effective_stat(h,"speed"))
-	drago_casts.append([tick,hid,mid,target])
+	m.ready_at=elapsed+cooldown(s.cd,effective_stat(h,"speed"))
+	drago_casts.append([floori(elapsed),hid,mid,target])
 	event(h.name+": "+s.name)
-	combat_event("cast",{"hero":hid,"skill":mid,"x":a.x,"y":a.y,"effect":s.effect})
+	combat_event("cast",{"hero":hid,"skill":mid,"x":a.x,"y":a.y,"effect":s.effect,"from_x":h.x,"from_y":h.y,"target_kind":s.target})
 	if s.target in ["enemy","area","self"] and power>0 and kind not in ["heal","shield","buff"]:
 		recoil(h,s.get("recoil",0)+(1 if h.passive=="cube" else 0))
 	enemies=enemies.filter(func(e):return e.hp>0)
@@ -497,7 +505,7 @@ func maybe_draft():
 	if h.basic_level<5:
 		pool.append({"kind":"melhoria","hero_id":h.id,"man_id":h.basic_id})
 	draft_opcoes=rng.sample(pool,min(3,pool.size()))
-	drago_offers.append({"tick":tick,"cards":draft_opcoes.map(func(c):return [c.kind,c.hero_id,c.man_id])})
+	drago_offers.append({"tick":floori(elapsed),"cards":draft_opcoes.map(func(c):return [c.kind,c.hero_id,c.man_id])})
 	estado="DRAFT"
 
 func choose_draft(card_index):
@@ -510,7 +518,7 @@ func choose_draft(card_index):
 	sync_protection()
 	var mid=c.man_id
 	if c.kind=="nova":
-		h.moves.append({"id":mid,"level":1,"ready_at":tick})
+		h.moves.append({"id":mid,"level":1,"ready_at":elapsed})
 	elif mid==h.basic_id:
 		h.basic_level+=1
 	else:
@@ -521,7 +529,7 @@ func choose_draft(card_index):
 	var skill=rank_skill(D.SKILLS[h.basic_id],h.basic_level)
 	h.range=skill.range
 	h.interval=cooldown(skill.cd,effective_stat(h,"speed"))
-	drago_choices.append({"tick":tick,"index":card_index,"card":[c.kind,c.hero_id,mid]})
+	drago_choices.append({"tick":floori(elapsed),"index":card_index,"card":[c.kind,c.hero_id,mid]})
 	event(h.name+" evoluiu para Nv. "+str(h.level))
 	draft_opcoes=[]
 	draft_hero=null
@@ -532,29 +540,50 @@ func choose_draft(card_index):
 func count_blocked(h):
 	return enemies.filter(func(e):return e.hp>0 and e.blocked==h.id).size()
 
-func step_tick():
+# Advances by real elapsed seconds. A bounded fixed 200ms physics integration
+# ensures a deterministic simulation on all devices and in headless tests.
+# UI renders each frame and interpolates positions independently.
+func advance(delta: float):
 	if estado!="EM_ONDA":
+		delta_bank=0.0
 		return false
-	tick+=1
-	events=events.filter(func(e):return e.tick>=tick-1)
-	if next_wave_at!=null and tick>=next_wave_at:
+	delta_bank+=maxf(0.0,delta)
+	var changed=false
+	while delta_bank+0.0000001>=STEP and estado=="EM_ONDA":
+		delta_bank=maxf(0.0,delta_bank-STEP)
+		_integrate()
+		changed=true
+	if estado!="EM_ONDA":
+		delta_bank=0.0
+	return changed
+
+func advance_second():
+	return advance(1.0)
+
+func _integrate():
+	substeps+=1
+	elapsed=substeps/float(HZ)
+	var whole_second=(substeps%HZ)==0
+	events=events.filter(func(e):return e.time>=elapsed-1.0)
+	if next_wave_at!=null and elapsed>=next_wave_at:
 		onda_idx+=1
 		start_wave()
-	while not pending.is_empty() and pending[0][0]<=tick:
+	while not pending.is_empty() and pending[0][0]<=elapsed:
 		var row=pending.pop_front()
 		spawn(row[2],row[1])
 	for h in active():
 		for key in h.negative.keys():
-			if h.negative[key]<=tick:
+			if h.negative[key]<=elapsed:
 				h.negative.erase(key)
-		if h.passive=="selfcontrol":
+		if h.passive=="selfcontrol" and whole_second:
 			for key in h.negative.keys():
 				if key in D.MENTAL and rng.random()<0.01*h.level:
 					h.negative.erase(key)
 					status_event(h,"Autocontrole")
 	sync_protection()
 	for e in enemies:
-		if e.hp>0 and e.bleed_until>=tick and e.bleed_owner!=null:
+		if e.hp>0 and e.bleed_until>=elapsed and e.bleed_owner!=null and elapsed+0.000001>=e.bleed_at:
+			e.bleed_at+=1.0
 			var owner_hero=heroes[e.bleed_owner]
 			var before=e.hp
 			e.hp=max(0,before-e.bleed)
@@ -564,25 +593,25 @@ func step_tick():
 	for h in active():
 		var m=rank_skill(D.SKILLS[h.basic_id],h.basic_level)
 		var targets=enemies.filter(func(e):return e.hp>0 and dist(h,e)<=m.range)
-		if not targets.is_empty() and tick>=h.basic_at and not disabled(h):
+		if not targets.is_empty() and elapsed+0.000001>=h.basic_at and not disabled(h):
 			var best=targets[0]
 			for e in targets:
 				if e.p/route_cache[e.route][1]>best.p/route_cache[best.route][1]:
 					best=e
 			hit(h,best,m)
-			h.basic_at=tick+cooldown(m.cd,effective_stat(h,"speed"))
+			h.basic_at=elapsed+cooldown(m.cd,effective_stat(h,"speed"))
 	enemies=enemies.filter(func(e):return e.hp>0)
 	for e in enemies:
 		if e.hp<=0:
 			continue
-		if e.passive=="repair" and tick>=e.passive_at:
+		if e.passive=="repair" and elapsed>=e.passive_at:
 			e.hp=min(e.hp_max,e.hp+max(1,floori(e.hp_max*0.05)))
-			e.passive_at=tick+10
-		if e.stun>tick:
+			e.passive_at=elapsed+10
+		if e.stun>elapsed:
 			continue
 		if e.ranged:
 			var nearby=active().filter(func(h):return dist(h,e)<=D.SKILLS[e.basic_id].range)
-			if not nearby.is_empty() and tick>=e.attack_at:
+			if not nearby.is_empty() and elapsed+0.000001>=e.attack_at:
 				var h=nearby[0]
 				for candidate in nearby:
 					if dist(candidate,e)<dist(h,e):
@@ -590,7 +619,7 @@ func step_tick():
 				var sk=D.SKILLS[e.basic_id]
 				var result=attack_damage(e,h,sk)
 				hurt(h,result[0],e,sk,result[1])
-				e.attack_at=tick+cooldown(sk.cd,e.speed)
+				e.attack_at=elapsed+cooldown(sk.cd,e.speed)
 		else:
 			var h=heroes.get(e.blocked)
 			if h==null or h.slot==null or dist(e,h)>11:
@@ -612,14 +641,14 @@ func step_tick():
 					break
 			if e.blocked!=null:
 				h=heroes[e.blocked]
-				if tick>=e.attack_at:
+				if elapsed+0.000001>=e.attack_at:
 					var sk=D.SKILLS[e.basic_id]
 					var result=attack_damage(e,h,sk)
 					hurt(h,result[0],e,sk,result[1])
-					e.attack_at=tick+cooldown(sk.cd,e.speed)
+					e.attack_at=elapsed+cooldown(sk.cd,e.speed)
 				if e.blocked!=null:
 					continue
-		e.p+=e.move_speed*(0.45 if e.slow>tick else 1.0)
+		e.p+=e.move_speed*STEP*(0.45 if e.slow>elapsed else 1.0)
 		var p=point(e.route,e.p)
 		e.x=p[0]
 		e.y=p[1]
@@ -635,11 +664,14 @@ func step_tick():
 		if onda_idx==D.MAX_WAVES-1:
 			estado="VITORIA"
 		else:
-			next_wave_at=tick+8
+			next_wave_at=elapsed+8
 			event("Próxima onda em 8 s.")
 	if estado=="EM_ONDA":
 		maybe_draft()
-	sample()
+	if whole_second or estado in ["VITORIA","DERROTA"]:
+		# DRAGO samples spaced one second; final partial second occupies the next sample.
+		tick=ceili(elapsed)
+		sample()
 	return true
 
 func sample():
@@ -668,7 +700,7 @@ func sample():
 
 func view_skill(h,mid,level,ready_at,available=false):
 	var s=rank_skill(D.SKILLS[mid],level).duplicate()
-	s.merge({"id":mid,"level":level,"base_cd":s.cd,"cd":cooldown(s.cd,effective_stat(h,"speed")),"remaining":max(0,ready_at-tick),"available":available},true)
+	s.merge({"id":mid,"level":level,"base_cd":s.cd,"cd":cooldown(s.cd,effective_stat(h,"speed")),"remaining":max(0,ready_at-elapsed),"available":available},true)
 	return s
 
 func ready_hero(h):
@@ -699,6 +731,6 @@ func export_state():
 		item.next=threshold(h)
 		item.ready=ready_hero(h)
 		item.blocked=count_blocked(h)
-		item.deploy_wait=max(0,next_deploy-tick,h.respawn_at-tick)
+		item.deploy_wait=max(0,next_deploy-elapsed,h.respawn_at-elapsed)
 		hs.append(item)
-	return {"seed":seed_value,"tick":tick,"estado":estado,"vidas":vidas,"wave":onda_idx+1,"heroes":hs,"slots":slots.values(),"enemies":enemies,"routes":D.ROUTES,"deploy_wait":max(0,next_deploy-tick),"draft":draft_opcoes,"draft_hero":draft_hero,"events":events,"logs":log_events,"kills":total_abates,"escapes":total_fugas,"drago":drago()}
+	return {"seed":seed_value,"tick":tick,"elapsed":elapsed,"estado":estado,"vidas":vidas,"wave":onda_idx+1,"heroes":hs,"slots":slots.values(),"enemies":enemies,"routes":D.ROUTES,"deploy_wait":max(0,next_deploy-elapsed),"draft":draft_opcoes,"draft_hero":draft_hero,"events":events,"logs":log_events,"kills":total_abates,"escapes":total_fugas,"drago":drago()}

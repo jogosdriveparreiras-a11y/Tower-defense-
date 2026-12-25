@@ -4,7 +4,7 @@ const E=preload("res://core/engine.gd")
 const D=preload("res://core/data.gd")
 const MapUI=preload("res://ui/battle_map.gd")
 const SkillTile=preload("res://ui/skill_tile.gd")
-const RELEASE="3.0.0"
+const RELEASE="3.1.0"
 const HERO_IDS=["krystal","liz","vikki","yuina","tenma","cory","matt","james"]
 const TYPES={"Físico":Color("#f0ad96"),"Energia":Color("#72e6ce"),"Místico":Color("#c8a6ff")}
 const VOICES={"krystal":["Pode deixar comigo.","Pronta para agir."],"liz":["Meu arco solar está pronto.","O ritual foi preparado."],"vikki":["Deixa comigo!","Vamos nessa!"],"yuina":["Eu previ isso.","Eu sei o que fazer."],"tenma":["Eu cuido disso.","Telecinese pronta."],"cory":["É só apontar!","Pronto para saltar!"],"matt":["Fique atrás de mim.","Minha espada está pronta."],"james":["Vou segurar a linha.","O vento está comigo."]}
@@ -35,6 +35,7 @@ var tabs={}
 var modal
 var modal_content
 var modal_kind=""
+var draft_cards
 var seed_entry
 var voice_player
 var fx_player
@@ -45,7 +46,7 @@ var last_quote=""
 var ready_before={}
 var seen_event=0
 var portraits:Texture2D
-var timer
+var ui_elapsed=0.0
 var frame_margin
 
 func theme_box(color,border=Color("#365665"),radius=10):
@@ -150,7 +151,7 @@ func portrait_button(hid,caption,callback):
 	l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	l.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	box.add_child(l)
-	return [b,l]
+	return [b,l,image]
 
 func _ready():
 	theme=create_theme()
@@ -227,11 +228,6 @@ func _ready():
 	dock_skills=GridContainer.new()
 	dock_skills.columns=5
 	dv.add_child(dock_skills)
-	timer=Timer.new()
-	timer.wait_time=1.0
-	timer.timeout.connect(on_tick)
-	add_child(timer)
-	timer.start()
 	tab_selected("Combate")
 	refresh()
 	if OS.has_feature("web"):
@@ -346,7 +342,7 @@ func call_parent(method,payload):
 
 func capture():
 	if OS.has_feature("web") and not g.drago_waves.is_empty():
-		call_parent("gakkoCapture",JSON.stringify({"seed":g.seed_value,"tick":g.tick,"estado":g.estado,"drago":g.drago()},"",false,true))
+		call_parent("gakkoCapture",JSON.stringify({"seed":g.seed_value,"tick":g.tick,"elapsedSeconds":g.elapsed,"estado":g.estado,"drago":g.drago()},"",false,true))
 
 func after_change():
 	capture()
@@ -354,13 +350,21 @@ func after_change():
 	map_view.update_battle()
 	refresh()
 
-func on_tick():
+func _process(delta):
+	if "--ui-smoke" in OS.get_cmdline_user_args():
+		return
 	if g.estado=="EM_ONDA" and not sheet_open:
-		g.step_tick()
-		after_change()
+		# Actual frame delta drives simulation. Cap only an extraordinary suspended-browser jump.
+		if g.advance(minf(delta,0.25)):
+			after_change()
+
+func advance_for_test(seconds):
+	if g.estado=="EM_ONDA" and not sheet_open:
+		if g.advance(seconds):
+			after_change()
 
 func select_deploy(hid):
-	if g.heroes[hid].slot!=null or max(g.next_deploy,g.heroes[hid].respawn_at)>g.tick:
+	if g.heroes[hid].slot!=null or max(g.next_deploy,g.heroes[hid].respawn_at)>g.elapsed:
 		return
 	deploying=hid
 	selected=""
@@ -464,7 +468,7 @@ func free_children(node):
 func refresh():
 	if hud==null or dock==null:
 		return
-	hud.text="%d vidas  ·  Onda %d/5\n%02d:%02d  ·  %s"%[g.vidas,g.onda_idx+1,floori(g.tick/60.0),g.tick%60,"Livre" if g.next_deploy<=g.tick else "%ds"% (g.next_deploy-g.tick)]
+	hud.text="%d vidas  ·  Onda %d/5\n%02d:%02d  ·  %s"%[g.vidas,g.onda_idx+1,floori(g.elapsed/60.0),floori(g.elapsed)%60,"Livre" if g.next_deploy<=g.elapsed else "%.1fs"% (g.next_deploy-g.elapsed)]
 	if targeting!="" and selected!="":
 		var m= g.heroes[selected].moves.filter(func(x):return x.id==targeting)
 		if m.is_empty() or not g.is_ready(g.heroes[selected],m[0]):
@@ -486,10 +490,11 @@ func refresh():
 		instruction.text="Toque no sprite para selecionar manobras. Toque no retrato para abrir a ficha."
 	for hid in HERO_IDS:
 		var h=g.heroes[hid]
-		var wait=max(0,g.next_deploy-g.tick,h.respawn_at-g.tick)
+		var wait=max(0,g.next_deploy-g.elapsed,h.respawn_at-g.elapsed)
 		roster[hid][0].disabled=h.slot!=null or wait>0 or g.estado=="DRAFT"
 		roster[hid][0].modulate=Color("#77ffdc") if deploying==hid else Color.WHITE
-		roster[hid][1].text="%s\n%s · %s"%[h.name,h.type,"Em campo" if h.slot!=null else ("%d s"%wait if wait>0 else "Livre")]
+		roster[hid][2].modulate=Color(0.35,0.35,0.39) if h.slot==null and wait>0 else Color.WHITE
+		roster[hid][1].text="%s\n%s · %s"%[h.name,h.type,"Em campo" if h.slot!=null else ("%.1f s"%wait if wait>0 else "Livre")]
 	log_label.text="%d abatidos · %d fugas\n"%[g.total_abates,g.total_fugas]+"\n".join(PackedStringArray(g.log_events.slice(max(0,g.log_events.size()-5))))
 	dock.visible=selected!="" and tab=="Combate"
 	if dock.visible:
@@ -500,6 +505,7 @@ func refresh():
 		dock_passive.text=D.PASSIVES[h.passive][0]+" · "+g.passive_note(h)+(" · "+", ".join(PackedStringArray(h.negative.keys())) if not h.negative.is_empty() else "")
 		dock_quote.text=last_quote
 		dock_portrait.icon=atlas(h.id)
+		dock_portrait.modulate=Color(0.42,0.42,0.48) if not g.ready_hero(h) else Color.WHITE
 		free_children(dock_skills)
 		add_skill_tile(h,h.basic_id,h.basic_level,h.basic_at,false,true)
 		for move in h.moves:
@@ -518,10 +524,10 @@ func add_skill_tile(h,mid,level,ready_at,available,automatic):
 	b.title_text=sk.name
 	b.symbol=sk.icon
 	b.stars=level
-	var remaining=max(0,ready_at-g.tick)
+	var remaining=max(0,ready_at-g.elapsed)
 	b.fraction=clamp(1.0-remaining/float(E.cooldown(sk.cd,E.effective_stat(h,"speed"))),0,1) if level>0 else 0
 	b.tint=TYPES[sk.type]
-	b.detail="Básico" if automatic else ("Bloqueada" if level==0 else ("Pronta" if available else ("Impedida" if g.disabled(h) else "%d s"%remaining)))
+	b.detail="Básico" if automatic else ("Bloqueada" if level==0 else ("Pronta" if available else ("Impedida" if g.disabled(h) else "%.1f s"%remaining)))
 	b.disabled=automatic or not available
 	b.active_target=mid==targeting
 	b.tooltip_text=sk.name+" · "+sk.type+"/"+sk.category+" · Potência "+str(sk.power)+" · "+str(sk.desc)
@@ -550,6 +556,8 @@ func open_modal(kind,heading,closable=true):
 		margin.add_theme_constant_override("margin_"+side,18)
 	var panel=PanelContainer.new()
 	margin.add_child(panel)
+	if kind=="draft":
+		panel.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
 	var col=vbox(panel)
 	var row=hbox(col)
 	row.add_child(label_text(heading,24,Color("#f1f7f6")))
@@ -584,7 +592,7 @@ func show_sheet(hid):
 	var stats=GridContainer.new()
 	stats.columns=3
 	modal_content.add_child(stats)
-	for row_data in [["PV","%d/%d"%[h.hp,h.hp_max]],["Nível",str(h.level)],["Impacto",str(E.effective_stat(h,"impact"))],["Armadura",str(E.effective_stat(h,"armor"))],["Poder",str(E.effective_stat(h,"power"))],["Escudo",str(E.effective_stat(h,"ward"))],["Velocidade",str(E.effective_stat(h,"speed"))],["Pontos base","500"],["EXP","MAX" if h.level>=D.MAX_LEVEL else "%d/%d"%[h.xp,g.threshold(h)]],["Bloqueio",str(g.count_blocked(h))+"/4"],["Barreira",str(h.shield)],["Retorno","Em campo" if h.slot!=null else str(max(0,h.respawn_at-g.tick,g.next_deploy-g.tick))+" s"]]:
+	for row_data in [["PV","%d/%d"%[h.hp,h.hp_max]],["Nível",str(h.level)],["Impacto",str(E.effective_stat(h,"impact"))],["Armadura",str(E.effective_stat(h,"armor"))],["Poder",str(E.effective_stat(h,"power"))],["Escudo",str(E.effective_stat(h,"ward"))],["Velocidade",str(E.effective_stat(h,"speed"))],["Pontos base","500"],["EXP","MAX" if h.level>=D.MAX_LEVEL else "%d/%d"%[h.xp,g.threshold(h)]],["Bloqueio",str(g.count_blocked(h))+"/4"],["Barreira",str(h.shield)],["Retorno","Em campo" if h.slot!=null else str(max(0,h.respawn_at-g.elapsed,g.next_deploy-g.elapsed))+" s"]]:
 		var cell=card(stats)
 		var val=label_text(row_data[1],22,Color("#eaf9f7"))
 		val.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -597,7 +605,7 @@ func show_sheet(hid):
 	panel.add_child(label_text(D.PASSIVES[h.passive][1],17))
 	panel.add_child(label_text(g.passive_note(h),16,Color("#6be7c4")))
 	modal_content.add_child(label_text("Manobras",24))
-	modal_content.add_child(label_text("Potência 0 = sem dano. Suporte usa potência como valor fixo. Recarga real = teto(base × 100 / Velocidade).",15,Color("#a3bfc8")))
+	modal_content.add_child(label_text("Potência 0 = sem dano. Suporte usa potência como valor fixo. Recarga real = base × 100 / Velocidade (mínimo 1 s).",15,Color("#a3bfc8")))
 	skill_sheet(h,h.basic_id,h.basic_level,true)
 	for mid in h.skills:
 		var rank=0
@@ -617,7 +625,7 @@ func skill_sheet(h,mid,level,automatic):
 		var description=rank.desc
 		if rank.radius>0 and not "raio" in description:
 			description+=" · Raio "+str(rank.radius)
-		var text_row="%d★%s  Potência %d · Recarga %d→%d s · Alcance %s\n%s"%[i+1," (atual)" if level==i+1 else "",rank.power,rank.cd,E.cooldown(rank.cd,E.effective_stat(h,"speed")),rank.range,description]
+		var text_row="%d★%s  Potência %d · Recarga %d→%.1f s · Alcance %s\n%s"%[i+1," (atual)" if level==i+1 else "",rank.power,rank.cd,E.cooldown(rank.cd,E.effective_stat(h,"speed")),rank.range,description]
 		panel.add_child(label_text(text_row,16,Color("#83f0ce") if level==i+1 else Color("#d7e4e7")))
 
 func close_sheet():
@@ -628,7 +636,14 @@ func close_sheet():
 func show_draft():
 	var h=g.heroes[g.draft_hero]
 	open_modal("draft",h.name+" · Postura "+h.posture,false)
+	modal.color=Color(0.015,0.035,0.06,0.76)
 	modal_content.add_child(label_text("Escolha uma carta para evoluir",22))
+	modal_content.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	modal_content.alignment=BoxContainer.ALIGNMENT_CENTER
+	var cards_row=hbox(modal_content)
+	draft_cards=cards_row
+	cards_row.alignment=BoxContainer.ALIGNMENT_CENTER
+	cards_row.add_theme_constant_override("separation",10)
 	for i in range(g.draft_opcoes.size()):
 		var c=g.draft_opcoes[i]
 		var sk=D.SKILLS[c.man_id]
@@ -639,12 +654,32 @@ func show_draft():
 				for m in h.moves:
 					if m.id==c.man_id:level=m.level+1
 		var r=E.rank_skill(sk,level)
-		var panel=card(modal_content)
-		panel.add_child(label_text(("%s · %d★"%["NOVA MANOBRA" if c.kind=="nova" else "APRIMORAMENTO",level]),16,Color("#f3ce7c")))
-		panel.add_child(label_text(r.name,23,TYPES[r.type]))
-		panel.add_child(label_text("%s / %s · Potência %d · Recarga %d s · Alcance %s · Alvo: %s"%( [r.type,r.category,r.power,E.cooldown(r.cd,E.effective_stat(h,"speed")),r.range,TARGETS[r.target]]),17))
-		panel.add_child(label_text(r.desc+(" · Raio "+str(r.radius) if r.radius>0 else ""),16))
-		panel.add_child(btn("Escolher "+r.name,choose_card.bind(i)))
+		var panel=card(cards_row)
+		panel.get_parent().size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		panel.get_parent().size_flags_vertical=Control.SIZE_FILL
+		panel.get_parent().custom_minimum_size.x=168
+		var float_style=theme_box(Color("#203549"),TYPES[r.type],13)
+		float_style.set_border_width_all(2)
+		float_style.shadow_color=Color(0,0,0,0.65)
+		float_style.shadow_size=8
+		float_style.shadow_offset=Vector2(0,4)
+		panel.get_parent().add_theme_stylebox_override("panel",float_style)
+		var portrait=TextureRect.new()
+		portrait.texture=atlas(c.hero_id)
+		portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		portrait.custom_minimum_size=Vector2(100,117)
+		panel.add_child(portrait)
+		var owner=label_text(D.HEROES[c.hero_id].name,15,Color("#e4e9eb"))
+		owner.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		panel.add_child(owner)
+		panel.add_child(label_text(("%s · %d★"%["NOVA" if c.kind=="nova" else "MELHORIA",level]),15,Color("#f3ce7c")))
+		panel.add_child(label_text(r.icon+" "+r.name,19,TYPES[r.type]))
+		panel.add_child(label_text("%s / %s\nPotência %d\nRecarga %.1f s\nAlcance %s\nAlvo: %s"%([r.type,r.category,r.power,E.cooldown(r.cd,E.effective_stat(h,"speed")),r.range,TARGETS[r.target]]),15))
+		var desc=label_text(r.desc+(" · Raio "+str(r.radius) if r.radius>0 else ""),14)
+		desc.size_flags_vertical=Control.SIZE_EXPAND_FILL
+		panel.add_child(desc)
+		panel.add_child(btn("Escolher",choose_card.bind(i)))
 
 func choose_card(index):
 	if g.choose_draft(index):
@@ -654,7 +689,7 @@ func choose_card(index):
 func show_final():
 	final_open=true
 	open_modal("end","Vitória" if g.estado=="VITORIA" else "Derrota",false)
-	modal_content.add_child(label_text("Vidas %d/20 · Tempo %02d:%02d · Abates %d"%[g.vidas,floori(g.tick/60.0),g.tick%60,g.total_abates],23))
+	modal_content.add_child(label_text("Vidas %d/20 · Tempo %02d:%02d · Abates %d"%[g.vidas,floori(g.elapsed/60.0),floori(g.elapsed)%60,g.total_abates],23))
 	modal_content.add_child(btn("Nova partida",restart))
 	modal_content.add_child(btn("Balanceamento",func():tab_selected("Balanceamento")))
 
@@ -678,19 +713,34 @@ func smoke():
 	select_deploy("yuina")
 	on_slot("S3")
 	await get_tree().process_frame
-	on_tick()
+	advance_for_test(1.0)
 	show_sheet("yuina")
 	await get_tree().process_frame
 	assert(sheet_open and modal_kind=="sheet")
-	var previous=g.tick
-	on_tick()
-	assert(g.tick==previous)
+	var previous=g.elapsed
+	advance_for_test(1.0)
+	assert(g.elapsed==previous)
 	close_sheet()
 	for i in range(30):
 		if g.estado=="DRAFT":choose_card(0)
-		else:on_tick()
+		else:advance_for_test(1.0)
 	assert(g.heroes.yuina.slot!=null or g.heroes.yuina.respawn_at>0)
-	print("UI_SMOKE_OK tick=",g.tick)
+	if g.estado=="DRAFT":
+		choose_card(0)
+	var h=g.heroes.yuina
+	if h.slot!=null:
+		h.xp=g.threshold(h)
+		g.maybe_draft()
+		refresh()
+		assert(modal_kind=="draft" and draft_cards.get_child_count()==g.draft_opcoes.size())
+		assert(draft_cards is HBoxContainer)
+		for card_panel in draft_cards.get_children():
+			assert(card_panel.get_child(0).get_child(0) is TextureRect)
+		choose_card(0)
+	var fly=map_view.emit_attack_fx({"kind":"hit","skill":"pistol","x":60,"y":55,"from_x":30,"from_y":35})
+	var melee=map_view.emit_attack_fx({"kind":"hit","skill":"slash","x":50,"y":50,"from_x":48,"from_y":48})
+	assert(fly>0 and melee==0)
+	print("UI_SMOKE_OK seconds=",g.elapsed,"; cartas horizontais; projéteis")
 	await get_tree().process_frame
 	await get_tree().process_frame
 	get_tree().quit()

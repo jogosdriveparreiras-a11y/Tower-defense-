@@ -8,11 +8,12 @@ import { engineHash } from "./engine-identity.mjs";
 import { RELEASES,CURRENT_RELEASE } from "../lib/drago-version.js";
 import { buildSummary as frostSummary,SUITE as FROST } from "./benchmark-data.mjs";
 import { buildSummary as gakkoSummary,SUITE as GAKKO } from "./benchmark-gakko.mjs";
+import { buildSummary as realtimeSummary,SUITE as REALTIME } from "./benchmark-realtime.mjs";
 const local=process.argv.includes("--local");
 const count=local?Number(process.env.BENCH_SEED_COUNT||100):100;
 const out=process.env.BENCH_OUT||"benchmarks";
 const hash=engineHash(CURRENT_RELEASE);
-const suites={ [FROST]:{script:"scripts/simulate.py",summary:"scripts/benchmark-data.mjs",build:frostSummary},[GAKKO]:{script:"scripts/simulate-gakko.py",summary:"scripts/benchmark-gakko.mjs",build:gakkoSummary}};
+const suites={ [FROST]:{script:"scripts/simulate.py",summary:"scripts/benchmark-data.mjs",build:frostSummary},[GAKKO]:{script:"scripts/simulate-gakko.py",summary:"scripts/benchmark-gakko.mjs",build:gakkoSummary},[REALTIME]:{script:"scripts/simulate-godot-realtime.py",summary:"scripts/benchmark-realtime.mjs",build:realtimeSummary}};
 if(hash!==CURRENT_RELEASE.engineHash)throw Error("Manifesto DRAGO desatualizado");
 const blob=local?null:await import("@vercel/blob");
 
@@ -25,9 +26,10 @@ try{
   for(const release of RELEASES){
     const suite=release.suite||FROST;
     const original=suites[suite];if(!original)throw Error("Suite não reconhecida: "+suite);
-    const selected=release.engine==="godot"?{...original,script:"scripts/simulate-godot.py"}:original;
+    const selected=release.engine==="godot"&&suite===GAKKO?{...original,script:"scripts/simulate-godot.py"}:original;
     const suiteDigest=createHash("sha256").update(readFileSync(selected.script)).update(readFileSync(selected.summary));
-    if(release.engine==="godot")suiteDigest.update(readFileSync("godot/tools/benchmark.gd"));
+    if(release.engine==="godot")suiteDigest.update(readFileSync(suite===REALTIME?"godot/tools/benchmark_realtime.gd":"godot/tools/benchmark.gd"));
+    if(suite===REALTIME)suiteDigest.update(readFileSync("scripts/benchmark-gakko.mjs"));
     const suiteHash=suiteDigest.digest("hex");
     const prefix="drago/lab/"+suite+"/"+release.version+"/";
     if(blob){

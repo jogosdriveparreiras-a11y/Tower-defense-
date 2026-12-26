@@ -23,6 +23,36 @@ var visual_points={}
 var map_tex:Texture2D
 var sprites:Texture2D
 var zangoes:Texture2D
+const WORLD_SIZE=Vector2(960,720)
+var camera_scale=1.0
+var camera_offset=Vector2.ZERO
+var touches={}
+var drag_start=Vector2.ZERO
+var gesture_dragged=false
+var mouse_down=false
+var last_touch_ms=-1000
+
+func reset_camera():
+	camera_scale=maxf(size.x/WORLD_SIZE.x,size.y/WORLD_SIZE.y)
+	camera_offset=(size-WORLD_SIZE*camera_scale)/2
+	clamp_camera()
+
+func clamp_camera():
+	var extent=WORLD_SIZE*camera_scale
+	for axis in range(2):
+		camera_offset[axis]=(size[axis]-extent[axis])/2 if extent[axis]<=size[axis] else clampf(camera_offset[axis],size[axis]-extent[axis],0)
+	queue_redraw()
+
+func zoom_at(old_point,new_point,ratio):
+	var world_point=(old_point-camera_offset)/camera_scale
+	camera_scale=clampf(camera_scale*ratio,minf(size.x/WORLD_SIZE.x,size.y/WORLD_SIZE.y),3.2*maxf(size.x/WORLD_SIZE.x,size.y/WORLD_SIZE.y))
+	camera_offset=new_point-world_point*camera_scale
+	clamp_camera()
+
+func pan_by(delta):
+	camera_offset+=delta
+	clamp_camera()
+
 
 func _ready():
 	mouse_filter=Control.MOUSE_FILTER_STOP
@@ -30,12 +60,13 @@ func _ready():
 	sprites=load("res://assets/sprites.webp")
 	zangoes=load("res://assets/zangoes.webp")
 	resized.connect(_size_changed)
+	reset_camera()
 
 func _size_changed():
-	queue_redraw()
+	reset_camera()
 
 func pos_xy(x,y):
-	return Vector2(x*size.x/100.0,(75-y)*size.y/75.0)
+	return Vector2(x*WORLD_SIZE.x/100.0,(75-y)*WORLD_SIZE.y/75.0)
 
 func unit_pos(unit):
 	return pos_xy(unit.x,unit.y)
@@ -113,10 +144,11 @@ func atlas_draw(texture,index,where,extent):
 func _draw():
 	if g==null or size.x<=0 or map_tex==null:
 		return
-	draw_texture_rect(map_tex,Rect2(Vector2.ZERO,size),false)
-	draw_rect(Rect2(Vector2.ZERO,size),Color(0.02,0.075,0.10,0.22))
+	draw_set_transform(camera_offset,0,Vector2.ONE*camera_scale)
+	draw_texture_rect(map_tex,Rect2(Vector2.ZERO,WORLD_SIZE),false)
+	draw_rect(Rect2(Vector2.ZERO,WORLD_SIZE),Color(0.02,0.075,0.10,0.22))
 	var font=ThemeDB.fallback_font
-	var scale_factor=size.x/720.0
+	var scale_factor=WORLD_SIZE.x/720.0
 	for k in g.D.ROUTES:
 		var points=PackedVector2Array()
 		for p in g.D.ROUTES[k]:
@@ -131,8 +163,8 @@ func _draw():
 				for m in h.moves:
 					if m.id==targeting:
 						reach=E.rank_skill(g.D.SKILLS[m.id],m.level).range
-			draw_circle(unit_pos(h),reach*size.x/100.0,Color(0.15,0.95,0.8,0.09))
-			draw_arc(unit_pos(h),reach*size.x/100.0,0,TAU,70,Color(0.25,0.95,0.8,0.65),2.0,true)
+			draw_circle(unit_pos(h),reach*WORLD_SIZE.x/100.0,Color(0.15,0.95,0.8,0.09))
+			draw_arc(unit_pos(h),reach*WORLD_SIZE.x/100.0,0,TAU,70,Color(0.25,0.95,0.8,0.65),2.0,true)
 	# Fixed slot centers: the coordinates are in the same 100 x 75 map space.
 	for s in g.slots.values():
 		var p=unit_pos(s)
@@ -143,7 +175,7 @@ func _draw():
 	# Persistent armed zones, distinct from one-shot attack effects.
 	for trap in g.traps:
 		var p=unit_pos(trap)
-		var radius=trap.radius*size.x/100.0
+		var radius=trap.radius*WORLD_SIZE.x/100.0
 		draw_circle(p,radius,Color(1,0.72,0.18,0.10))
 		draw_arc(p,radius,animation_clock,animation_clock+TAU*0.84,44,Color("#f1c55c"),2,true)
 		draw_string(font,p+Vector2(-30,4)*scale_factor,"ARM. %.0fs"%(trap.until-g.elapsed),HORIZONTAL_ALIGNMENT_CENTER,60*scale_factor,12*scale_factor,Color("#ffe3a2"))
@@ -264,69 +296,125 @@ func draw_intent(i,p,r,s,is_enemy):
 func _gui_input(event):
 	if g==null:
 		return
-	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
-		var click=event.position
-		var p=[round(click.x/size.x*100.0*100)/100.0,round((1-click.y/size.y)*75.0*100)/100.0]
-		var reach=25*size.x/720.0
-		var h=g.heroes.get(selected)
-		if selected=="matt" and targeting=="" and deploying=="":
-			var nearest=""
-			var distance=reach*1.1
-			for mid in g.heroes.matt.dropped_swords:
-				var dd=click.distance_to(unit_pos(g.heroes.matt.dropped_swords[mid]))
-				if dd<distance:
-					distance=dd
-					nearest=mid
-			if nearest!="":
-				sword_pressed.emit(nearest)
-				accept_event()
-				return
-		if targeting=="" and deploying=="" and not g.heroes.matt.retrieval.is_empty() and g.heroes.matt.slot!=null and click.distance_to(unit_pos(g.heroes.matt))<reach:
-			slot_pressed.emit(g.heroes.matt.slot)
+	if event is InputEventScreenTouch:
+		last_touch_ms=Time.get_ticks_msec()
+		if event.pressed:
+			touches[event.index]=event.position
+			if touches.size()==1:
+				drag_start=event.position
+				gesture_dragged=false
+			else:
+				gesture_dragged=true
+		elif touches.has(event.index):
+			if touches.size()==1 and not gesture_dragged and not event.canceled:
+				map_click(event.position)
+			touches.erase(event.index)
+		accept_event()
+		return
+	if event is InputEventScreenDrag:
+		last_touch_ms=Time.get_ticks_msec()
+		if touches.has(event.index):
+			var old=touches[event.index]
+			if touches.size()>=2:
+				var other=touches[touches.keys().filter(func(k):return k!=event.index)[0]]
+				zoom_at((old+other)/2,(event.position+other)/2,event.position.distance_to(other)/maxf(1,old.distance_to(other)))
+				gesture_dragged=true
+			elif gesture_dragged:
+				pan_by(event.position-old)
+			elif event.position.distance_to(drag_start)>7:
+				gesture_dragged=true
+				pan_by(event.position-drag_start)
+			touches[event.index]=event.position
+		accept_event()
+		return
+	if event is InputEventMagnifyGesture:
+		zoom_at(event.position,event.position,event.factor)
+		accept_event()
+		return
+	if event is InputEventMouseButton:
+		if event.device==InputEvent.DEVICE_ID_EMULATION and Time.get_ticks_msec()-last_touch_ms<250:
 			accept_event()
 			return
-		var target_kind=""
-		if h!=null and targeting!="":
-			target_kind=g.D.SKILLS[targeting].target
-		if target_kind=="area":
+		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN] and event.pressed:
+			zoom_at(event.position,event.position,1.18 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1/1.18)
+		elif event.button_index==MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				mouse_down=true
+				drag_start=event.position
+				gesture_dragged=false
+			elif mouse_down:
+				mouse_down=false
+				if not gesture_dragged:map_click(event.position)
+		accept_event()
+	elif event is InputEventMouseMotion and mouse_down:
+		if gesture_dragged:
+			pan_by(event.relative)
+		elif event.position.distance_to(drag_start)>7:
+			gesture_dragged=true
+			pan_by(event.position-drag_start)
+		accept_event()
+
+func map_click(screen_point):
+	var click=(screen_point-camera_offset)/camera_scale
+	if not Rect2(Vector2.ZERO,WORLD_SIZE).has_point(click):return
+	var p=[round(click.x/WORLD_SIZE.x*100.0*100)/100.0,round((1-click.y/WORLD_SIZE.y)*75.0*100)/100.0]
+	var reach=maxf(25*WORLD_SIZE.x/720.0,22/camera_scale)
+	var h=g.heroes.get(selected)
+	if selected=="matt" and targeting=="" and deploying=="":
+		var nearest=""
+		var distance=reach*1.1
+		for mid in g.heroes.matt.dropped_swords:
+			var dd=click.distance_to(unit_pos(g.heroes.matt.dropped_swords[mid]))
+			if dd<distance:
+				distance=dd
+				nearest=mid
+		if nearest!="":
+			sword_pressed.emit(nearest)
+			return
+	if targeting=="" and deploying=="" and not g.heroes.matt.retrieval.is_empty() and g.heroes.matt.slot!=null and click.distance_to(unit_pos(g.heroes.matt))<reach:
+		slot_pressed.emit(g.heroes.matt.slot)
+		return
+	var target_kind=""
+	if h!=null and targeting!="":
+		target_kind=g.D.SKILLS[targeting].target
+	if target_kind=="area":
+		area_pressed.emit(p)
+	elif target_kind=="enemy":
+		var closest=null
+		var best=reach*1.7
+		for e in g.enemies:
+			var v=visual_points.get(e.id,Vector2(e.x,e.y))
+			var distance=click.distance_to(pos_xy(v.x,v.y))
+			if distance<best:
+				best=distance
+				closest=e
+		if closest!=null:
+			enemy_pressed.emit(closest.id)
+		else:
 			area_pressed.emit(p)
-		elif target_kind=="enemy":
-			var closest=null
-			var best=reach*1.7
+	else:
+		var closest=null
+		var best=reach*1.5
+		for s in g.slots.values():
+			var distance=click.distance_to(unit_pos(s))
+			if distance<best:
+				best=distance
+				closest=s
+		if closest!=null:
+			slot_pressed.emit(closest.id)
+		else:
+			var enemy=null
+			var distance=reach*1.55
 			for e in g.enemies:
 				var v=visual_points.get(e.id,Vector2(e.x,e.y))
-				var distance=click.distance_to(pos_xy(v.x,v.y))
-				if distance<best:
-					best=distance
-					closest=e
-			if closest!=null:
-				enemy_pressed.emit(closest.id)
+				var d=click.distance_to(pos_xy(v.x,v.y))
+				if d<distance:
+					distance=d
+					enemy=e
+			if enemy!=null and targeting=="":
+				enemy_pressed.emit(enemy.id)
 			else:
 				area_pressed.emit(p)
-		else:
-			var closest=null
-			var best=reach*1.5
-			for s in g.slots.values():
-				var distance=click.distance_to(unit_pos(s))
-				if distance<best:
-					best=distance
-					closest=s
-			if closest!=null:
-				slot_pressed.emit(closest.id)
-			else:
-				var enemy=null
-				var distance=reach*1.55
-				for e in g.enemies:
-					var v=visual_points.get(e.id,Vector2(e.x,e.y))
-					var d=click.distance_to(pos_xy(v.x,v.y))
-					if d<distance:
-						distance=d
-						enemy=e
-				if enemy!=null and targeting=="":
-					enemy_pressed.emit(enemy.id)
-				else:
-					area_pressed.emit(p)
-		accept_event()
 
 # Each move chooses a distinct visual profile, independent of its damage category.
 const FX_PROFILES={

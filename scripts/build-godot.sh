@@ -23,6 +23,7 @@ cp game/ui.js public/legacy-2.2.1/game/
 cp lib/*.js public/legacy-2.2.1/lib/
 cp web/drago-version-2.2.1.js public/legacy-2.2.1/lib/drago-version.js
 cp web/index.html public/index.html
+cp web/manifest.webmanifest web/sw.js web/app-icon-192.png web/app-icon-512.png public/
 cp web/index.html public/frost.html
 cp web/drago-client.js public/drago-client.js
 cp lib/*.js public/lib/

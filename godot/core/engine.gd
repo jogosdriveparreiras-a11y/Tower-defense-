@@ -145,14 +145,8 @@ func reset(value=42):
 	for hid in D.HEROES:
 		var h = D.HEROES[hid].duplicate(true)
 		h.merge({"id":hid,"hp_max":h.hp,"xp":0,"level":D.START_LEVEL,"slot":null,"fallen":false,"shield":0,"shield_until":0,"shield_owner":null,"shield_layers":[],"ammo":D.AMMO_MAX if hid=="krystal" else 0,"shin":D.SHIN_MAX if hid in ["vikki","james"] else 0.0,"magic":D.MAGIC_MAX if hid=="liz" else 0.0,"strain_at":-999.0,"strain_until":0.0,"strain_level":0,"last_sword":"","dropped_swords":{},"retrieval":{},"intent":{},"channel":{},"damage_history":[],"buff":0,"buff_until":0,"basic_at":0,"passive_at":0,"immune_until":0,"basic_level":1,"negative":{},"dots":{},"defense_chain":0,"defense_until":0.0,"fanatic_bonus":0,"protection_multiplier":1.0,"moves":[]},true)
-		for s in h.skills.slice(0,2):
+		for s in h.skills.slice(0,D.INITIAL_MANUAL_MOVES):
 			h.moves.append({"id":s,"level":1,"ready_at":0})
-		if hid=="liz":
-			h.moves.append({"id":"ritual","level":1,"ready_at":0})
-		elif hid=="james":
-			h.moves.append({"id":"breath","level":1,"ready_at":0})
-		elif hid=="yuina":
-			h.moves.append({"id":"venom","level":1,"ready_at":0})
 		heroes[hid] = h
 	enemies = []
 	pending = []
@@ -273,6 +267,13 @@ func start_wave():
 	if pending.size() > 1:
 		pending[0][1] = "oeste"
 		pending[1][1] = "norte"
+	var expanded = []
+	for row in pending:
+		var count = D.SCOUT_GROUP_SIZE if row[2]=="scout" else 1
+		for n in range(count):
+			expanded.append([row[0]+n*D.SCOUT_GROUP_GAP,row[1],row[2]])
+	pending = expanded
+	pending.sort_custom(func(a,b):return a[0]<b[0])
 	var formation = []
 	var policies = {}
 	for s in slots.values():
@@ -1364,7 +1365,7 @@ func sample():
 	var threat=0.0
 	for i in range(onda_idx+1,D.WAVES.size()):
 		for k in D.WAVES[i]:
-			threat+=D.ENEMY[k].cost
+			threat+=D.ENEMY[k].cost*(D.SCOUT_GROUP_SIZE if k=="scout" else 1)
 	for row in pending:
 		threat+=D.ENEMY[row[2]].cost
 	threat+=accurate_sum(enemies.map(func(e):return e.cost*e.hp/float(e.hp_max)))

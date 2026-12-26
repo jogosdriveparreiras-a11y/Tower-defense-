@@ -4,7 +4,7 @@ const E=preload("res://core/engine.gd")
 const D=preload("res://core/data.gd")
 const MapUI=preload("res://ui/battle_map.gd")
 const SkillTile=preload("res://ui/skill_tile.gd")
-const RELEASE="3.5.1"
+const RELEASE="3.6.0"
 const HERO_IDS=["krystal","liz","vikki","yuina","tenma","cory","matt","james"]
 const APPROVED_PORTRAITS={"matt":preload("res://assets/portraits/matt.webp"),"james":preload("res://assets/portraits/james.webp"),"tenma":preload("res://assets/portraits/tenma.webp"),"cory":preload("res://assets/portraits/cory.webp"),"krystal":preload("res://assets/portraits/krystal.webp"),"liz":preload("res://assets/portraits/liz.webp"),"vikki":preload("res://assets/portraits/vikki.webp"),"yuina":preload("res://assets/portraits/yuina.webp")}
 const TYPES={"Físico":Color("#f0ad96"),"Energia":Color("#72e6ce"),"Místico":Color("#c8a6ff")}
@@ -71,6 +71,7 @@ var ready_before={}
 var seen_event=0
 var portraits:Texture2D
 var ui_elapsed=0.0
+var cutout_cache={}
 
 func theme_box(color,border=Color("#365665"),radius=10):
 	var style=StyleBoxFlat.new()
@@ -179,8 +180,59 @@ func portrait_button(hid,caption,callback,compact=false):
 	box.add_child(l)
 	return [b,l,image]
 
+# Runtime compositing: preserve the approved portrait textures. Remove only
+# background-colored pixels connected to an image edge in the contextual view.
+func cutout(hid):
+	if cutout_cache.has(hid):return cutout_cache[hid]
+	var image=atlas(hid).get_image()
+	image.convert(Image.FORMAT_RGBA8)
+	var w=image.get_width()
+	var h=image.get_height()
+	var left=image.get_pixel(0,0)
+	var right=image.get_pixel(w-1,0)
+	var visited=PackedByteArray()
+	visited.resize(w*h)
+	var queue=PackedInt32Array()
+	for x in range(w):
+		queue.append(x)
+		queue.append((h-1)*w+x)
+	for y in range(h):
+		queue.append(y*w)
+		queue.append(y*w+w-1)
+	# Dark fabric on these portraits shares the backdrop hue. Protect its
+	# interior using the approved portrait's silhouette, not a regenerated image.
+	var protected=PackedVector2Array()
+	match hid:
+		"james":protected=PackedVector2Array([Vector2(41,190),Vector2(58,157),Vector2(78,140),Vector2(94,121),Vector2(143,123),Vector2(185,147),Vector2(201,181),Vector2(209,245),Vector2(215,299),Vector2(62,299),Vector2(56,250)])
+		"matt":protected=PackedVector2Array([Vector2(5,299),Vector2(4,224),Vector2(19,192),Vector2(53,163),Vector2(96,137),Vector2(116,105),Vector2(151,125),Vector2(201,96),Vector2(231,133),Vector2(247,154),Vector2(274,170),Vector2(289,197),Vector2(299,237),Vector2(299,299)])
+		"tenma":protected=PackedVector2Array([Vector2(20,299),Vector2(21,227),Vector2(24,182),Vector2(48,153),Vector2(84,126),Vector2(119,117),Vector2(119,104),Vector2(167,113),Vector2(204,110),Vector2(207,91),Vector2(250,70),Vector2(277,59),Vector2(287,69),Vector2(264,77),Vector2(226,96),Vector2(215,112),Vector2(246,108),Vector2(282,100),Vector2(296,105),Vector2(296,119),Vector2(264,124),Vector2(242,129),Vector2(276,146),Vector2(294,161),Vector2(284,160),Vector2(253,145),Vector2(237,143),Vector2(226,165),Vector2(244,185),Vector2(258,210),Vector2(266,299)])
+	var cursor=0
+	while cursor<queue.size():
+		var at=queue[cursor]
+		cursor+=1
+		if visited[at]!=0:continue
+		visited[at]=1
+		var x=at%w
+		var y=floori(float(at)/w)
+		if not protected.is_empty() and Geometry2D.is_point_in_polygon(Vector2(x,y),protected):continue
+		var c=image.get_pixel(x,y)
+		var dist=minf(Vector3(c.r-left.r,c.g-left.g,c.b-left.b).length(),Vector3(c.r-right.r,c.g-right.g,c.b-right.b).length())
+		if dist>0.15 or c.b-c.r<0.018:continue
+		image.set_pixel(x,y,Color(c.r,c.g,c.b,0.0))
+		if x>0:queue.append(at-1)
+		if x<w-1:queue.append(at+1)
+		if y>0:queue.append(at-w)
+		if y<h-1:queue.append(at+w)
+	cutout_cache[hid]=ImageTexture.create_from_image(image)
+	return cutout_cache[hid]
+
+func transparent_button(b):
+	for state in ["normal","hover","pressed","disabled","focus"]:
+		b.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+	b.focus_mode=Control.FOCUS_NONE
+
 # The map itself retains the original 100 x 75 coordinate system, including all hit tests.
-# A decorative, dim extension of the terrain fills the periphery on wider screens.
+# The map covers the canvas; controls float above it.
 func pin(node,ax,ay,l,t,r,b):
 	node.anchor_left=ax
 	node.anchor_right=ax
@@ -225,7 +277,7 @@ func _ready():
 	build_combat()
 	# Compact status plate, outside the playable center.
 	var status=floating_panel()
-	pin(status,0,0,10,10,220,10)
+	pin(status,0,0,10,10,312,10)
 	var status_col=vbox(status)
 	status_col.add_theme_constant_override("separation",4)
 	hud=label_text("",15,Color("#f3f8f6"),false)
@@ -242,7 +294,13 @@ func _ready():
 	savings_button=compact_button("Poupar básicos",toggle_savings)
 	savings_button.custom_minimum_size.y=36
 	savings_button.tooltip_text="Suspende ataques básicos para acumular Iniciativa; manobras manuais continuam disponíveis."
-	status_col.add_child(savings_button)
+	var headrow=hbox(status_col)
+	savings_button.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+	headrow.add_child(savings_button)
+	var zoom_reset=compact_button("Mapa",map_view.reset_camera)
+	zoom_reset.custom_minimum_size.y=36
+	zoom_reset.tooltip_text="Restaurar zoom e posição do mapa"
+	headrow.add_child(zoom_reset)
 	# Secondary views are overlays. They do not pause the simulation.
 	menu_panel=floating_panel()
 	var menu_col=vbox(menu_panel)
@@ -260,50 +318,59 @@ func _ready():
 		pages[name]=vbox(body)
 	build_roster()
 	build_config()
-	# Bottom-right selected character command cluster.
-	dock=floating_panel()
-	pin(dock,1,1,-216,-12,-10,-12)
-	var dv=vbox(dock)
-	dv.add_theme_constant_override("separation",5)
-	var dr=hbox(dv)
-	dr.add_theme_constant_override("separation",5)
-	var details=vbox(dr)
-	details.add_theme_constant_override("separation",3)
+	# Transparent contextual portrait; learned maneuvers directly underneath.
+	dock=VBoxContainer.new()
+	dock.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	add_child(dock)
+	pin(dock,1,1,-10,-10,-10,-10)
+	dock.add_theme_constant_override("separation",3)
+	var top=HBoxContainer.new()
+	top.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	top.alignment=BoxContainer.ALIGNMENT_END
+	dock.add_child(top)
+	var details=VBoxContainer.new()
+	details.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	details.alignment=BoxContainer.ALIGNMENT_END
+	details.add_theme_constant_override("separation",2)
+	top.add_child(details)
 	dock_header=label_text("",16,Color.WHITE,false)
-	details.add_child(dock_header)
 	dock_hp=label_text("",13,Color("#a4efad"),false)
-	details.add_child(dock_hp)
-	dock_resource=label_text("",12,Color("#ffe0a2"),true)
-	dock_resource.custom_minimum_size.x=100
-	details.add_child(dock_resource)
+	dock_resource=label_text("",12,Color("#ffe0a2"),false)
+	for line in [dock_header,dock_hp,dock_resource]:
+		line.add_theme_color_override("font_outline_color",Color("#08121c"))
+		line.add_theme_constant_override("outline_size",7)
+		details.add_child(line)
+	withdraw_button=compact_button("Retirar · 10 I",withdraw_selected)
+	withdraw_button.custom_minimum_size.y=35
+	details.add_child(withdraw_button)
+	var close=compact_button("×",close_dock)
+	close.custom_minimum_size=Vector2(42,35)
+	close.size_flags_horizontal=Control.SIZE_SHRINK_END
+	details.add_child(close)
 	dock_portrait=Button.new()
-	dock_portrait.custom_minimum_size=Vector2(56,56)
+	transparent_button(dock_portrait)
+	dock_portrait.custom_minimum_size=Vector2(146,146)
 	dock_portrait.expand_icon=true
 	dock_portrait.pressed.connect(func():show_sheet(selected))
 	dock_portrait.tooltip_text="Abrir ficha e pausar"
-	dr.add_child(dock_portrait)
+	top.add_child(dock_portrait)
 	dock_passive=label_text("",12,Color("#a8d5d9"))
 	dock_passive.visible=false
-	dv.add_child(dock_passive)
+	dock.add_child(dock_passive)
 	dock_quote=label_text("",12,Color("#e5d5af"))
+	dock_quote.add_theme_color_override("font_outline_color",Color("#08121c"))
+	dock_quote.add_theme_constant_override("outline_size",6)
+	dock_quote.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	dock_quote.max_lines_visible=1
 	dock_quote.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	dv.add_child(dock_quote)
+	dock.add_child(dock_quote)
 	ritual_button=compact_button("Acelerar",tap_ritual)
-	dv.add_child(ritual_button)
-	var row=hbox(dv)
-	withdraw_button=compact_button("Retirar · 10 I",withdraw_selected)
-	withdraw_button.custom_minimum_size.y=36
-	row.add_child(withdraw_button)
-	var close=compact_button("×",close_dock)
-	close.size_flags_horizontal=Control.SIZE_SHRINK_END
-	close.custom_minimum_size=Vector2(38,36)
-	row.add_child(close)
-	dock_skills=GridContainer.new()
-	dock_skills.columns=3
-	dock_skills.add_theme_constant_override("h_separation",4)
-	dock_skills.add_theme_constant_override("v_separation",4)
-	dv.add_child(dock_skills)
+	dock.add_child(ritual_button)
+	dock_skills=HBoxContainer.new()
+	dock_skills.alignment=BoxContainer.ALIGNMENT_END
+	dock_skills.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	dock_skills.add_theme_constant_override("separation",4)
+	dock.add_child(dock_skills)
 	# The top-right menu remains reachable in either secondary view.
 	var tools_row=HBoxContainer.new()
 	tools_row.add_theme_constant_override("separation",5)
@@ -331,23 +398,22 @@ func _ready():
 func fit_content():
 	if not is_instance_valid(map_view):
 		return
-	var extent=Vector2(minf(size.x,size.y*4.0/3.0),minf(size.y,size.x*0.75))
-	map_view.position=Vector2(maxf(0,minf((size.x-extent.x)/2,size.x-extent.x-164)),(size.y-extent.y)/2)
-	map_view.size=extent
+	map_view.position=Vector2.ZERO
+	map_view.size=size
 	if is_instance_valid(menu_panel):
 		var width=minf(size.x-36,740)
 		menu_panel.position=Vector2((size.x-width)/2,66)
 		menu_panel.size=Vector2(width,maxf(220,size.y-80))
 	if is_instance_valid(notice_panel):
-		var width=minf(480,maxf(220,size.x-400))
+		var width=minf(390,maxf(220,size.x-600))
 		notice_panel.anchor_left=0.5
 		notice_panel.anchor_right=0.5
 		notice_panel.anchor_top=1
 		notice_panel.anchor_bottom=1
 		notice_panel.offset_left=-width/2
 		notice_panel.offset_right=width/2
-		notice_panel.offset_top=-12
-		notice_panel.offset_bottom=-12
+		notice_panel.offset_top=-109
+		notice_panel.offset_bottom=-109
 		notice_panel.grow_vertical=Control.GROW_DIRECTION_BEGIN
 
 func build_combat():
@@ -376,11 +442,11 @@ func build_combat():
 	add_child(deploy_toggle)
 	pin(deploy_toggle,0,1,10,-56,166,-10)
 	roster_panel=floating_panel()
-	pin(roster_panel,0,1,10,-63,166,-63)
+	pin(roster_panel,0.5,1,-340,-63,340,-63)
 	var rv=vbox(roster_panel)
 	rv.add_theme_constant_override("separation",4)
 	var grid=GridContainer.new()
-	grid.columns=2
+	grid.columns=8
 	grid.add_theme_constant_override("h_separation",4)
 	grid.add_theme_constant_override("v_separation",4)
 	rv.add_child(grid)
@@ -391,6 +457,10 @@ func build_combat():
 
 func toggle_roster():
 	roster_open=not roster_open
+	if roster_open:
+		selected=""
+		targeting=""
+		deploying=""
 	refresh()
 
 func toggle_fullscreen():
@@ -705,6 +775,7 @@ func on_slot(sid):
 		return
 	if s.hero!=null:
 		selected=s.hero
+		roster_open=false
 		deploying=""
 		say(selected,0)
 		refresh()
@@ -734,6 +805,9 @@ func on_area(p):
 		use_target(p)
 	elif targeting!="":
 		instruction.text="Escolha um alvo válido ao alcance."
+	elif deploying=="":
+		map_view.inspected_enemy=-1
+		close_dock()
 
 func choose_move(mid):
 	if selected=="":
@@ -812,7 +886,7 @@ func free_children(node):
 func refresh():
 	if hud==null or dock==null:
 		return
-	hud.text="♥ %d  ·  ONDA %d/5\n%02d:%02d  ·  %d/4 heróis"%[g.vidas,g.onda_idx+1,floori(g.elapsed/60.0),floori(g.elapsed)%60,g.active().size()]
+	hud.text="♥ %d  ·  ONDA %d/5  ·  %02d:%02d  ·  %d/4"%[g.vidas,g.onda_idx+1,floori(g.elapsed/60.0),floori(g.elapsed)%60,g.active().size()]
 	initiative_bar.value=g.initiative
 	initiative_label.text="INI %.1f/100 · %d/8 vivos"%[g.initiative,8-g.tactics.deaths]
 	savings_button.text="Básicos: suspensos" if g.hold_basics else "Poupar básicos"
@@ -871,7 +945,8 @@ func refresh():
 		roster[hid][1].text="%s\n%s"%[h.name,status]
 	log_label.text="%d abates · %d fugas"%[g.total_abates,g.total_fugas]
 	enemy_hint.visible=enemy_hint.text!=""
-	notice_panel.visible=tab=="Combate"
+	notice_panel.visible=tab=="Combate" and (instruction.visible or enemy_hint.visible)
+	log_label.visible=false
 	deploy_toggle.visible=tab=="Combate"
 	roster_panel.visible=roster_open and tab=="Combate" and deploying==""
 	deploy_toggle.text="Fechar elenco" if roster_panel.visible else "Implantar · 20 I"
@@ -898,8 +973,8 @@ func refresh():
 		if not h.negative.is_empty():
 			dock_quote.text+=" · "+", ".join(PackedStringArray(h.negative.keys()))
 		withdraw_button.disabled=g.initiative<D.WITHDRAW_COST or g.estado!="EM_ONDA"
-		dock_portrait.icon=atlas(h.id)
-		dock_portrait.modulate=Color(0.42,0.42,0.48) if not g.ready_hero(h) else Color.WHITE
+		dock_portrait.icon=cutout(h.id)
+		dock_portrait.modulate=Color(0.42,0.42,0.48) if not h.moves.is_empty() and not g.ready_hero(h) else Color.WHITE
 		dock_quote.visible=dock_quote.text!=""
 		var mids=[h.basic_id]
 		for move in h.moves:mids.append(move.id)
@@ -920,6 +995,7 @@ func add_skill_tile(h,mid,level,ready_at,available,automatic):
 	var b=skill_tiles.get(mid)
 	if b==null:
 		b=SkillTile.new()
+		b.custom_minimum_size=Vector2(75,70)
 		b.pressed.connect(choose_move.bind(mid))
 		skill_tiles[mid]=b
 		dock_skills.add_child(b)
@@ -1062,53 +1138,83 @@ func close_sheet():
 	remove_modal()
 	refresh()
 
+func ignore_card_input(node):
+	if node is Control:node.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	for child in node.get_children():ignore_card_input(child)
+
 func show_draft():
 	var h=g.heroes[g.draft_hero]
-	open_modal("draft",h.name+" · Postura "+h.posture,false)
-	modal.color=Color(0.015,0.035,0.06,0.76)
-	modal_content.add_child(label_text("Escolha uma carta para evoluir",22))
-	modal_content.size_flags_vertical=Control.SIZE_EXPAND_FILL
-	modal_content.alignment=BoxContainer.ALIGNMENT_CENTER
-	var cards_row=hbox(modal_content)
+	remove_modal()
+	modal_kind="draft"
+	modal=ColorRect.new()
+	modal.color=Color(0.015,0.035,0.06,0.78)
+	add_child(modal)
+	modal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	modal.mouse_filter=Control.MOUSE_FILTER_STOP
+	var center=CenterContainer.new()
+	modal.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var layout=vbox(center)
+	layout.alignment=BoxContainer.ALIGNMENT_CENTER
+	var title=label_text(h.name+" · Escolha uma carta",23,Color("#e7f8f2"),false)
+	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	layout.add_child(title)
+	var cards_row=hbox(layout)
 	draft_cards=cards_row
 	cards_row.alignment=BoxContainer.ALIGNMENT_CENTER
-	cards_row.add_theme_constant_override("separation",10)
+	cards_row.add_theme_constant_override("separation",14)
 	for i in range(g.draft_opcoes.size()):
 		var c=g.draft_opcoes[i]
-		var sk=D.SKILLS[c.man_id]
 		var level=1
 		if c.kind=="melhoria":
 			if c.man_id==h.basic_id:level=h.basic_level+1
 			else:
 				for m in h.moves:
 					if m.id==c.man_id:level=m.level+1
-		var r=E.rank_skill(sk,level)
-		var panel=card(cards_row)
-		panel.get_parent().size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		panel.get_parent().size_flags_vertical=Control.SIZE_FILL
-		panel.get_parent().custom_minimum_size.x=170
-		var float_style=theme_box(Color("#203549"),TYPES[r.type],13)
+		var r=E.rank_skill(D.SKILLS[c.man_id],level)
+		var face=Button.new()
+		face.custom_minimum_size=Vector2(222,345)
+		face.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+		face.focus_mode=Control.FOCUS_NONE
+		face.pressed.connect(choose_card.bind(i))
+		var float_style=theme_box(Color("#172d3d"),TYPES[r.type],14)
 		float_style.set_border_width_all(2)
 		float_style.shadow_color=Color(0,0,0,0.65)
-		float_style.shadow_size=8
-		float_style.shadow_offset=Vector2(0,4)
-		panel.get_parent().add_theme_stylebox_override("panel",float_style)
+		float_style.shadow_size=7
+		face.add_theme_stylebox_override("normal",float_style)
+		var hover=float_style.duplicate()
+		hover.bg_color=Color("#2e4959")
+		face.add_theme_stylebox_override("hover",hover)
+		face.add_theme_stylebox_override("pressed",hover)
+		cards_row.add_child(face)
+		var panel=VBoxContainer.new()
+		face.add_child(panel)
+		panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		panel.offset_left=11
+		panel.offset_right=-11
+		panel.offset_top=10
+		panel.offset_bottom=-10
+		panel.add_theme_constant_override("separation",4)
 		var portrait=TextureRect.new()
 		portrait.texture=atlas(c.hero_id)
 		portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 		portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		portrait.custom_minimum_size=Vector2(80,90)
+		portrait.custom_minimum_size=Vector2(100,105)
 		panel.add_child(portrait)
-		var owner=label_text(D.HEROES[c.hero_id].name,15,Color("#e4e9eb"))
-		owner.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		panel.add_child(owner)
-		panel.add_child(label_text(("%s · %d★"%["NOVA" if c.kind=="nova" else "MELHORIA",level]),15,Color("#f3ce7c")))
-		panel.add_child(label_text(r.icon+" "+r.name,19,TYPES[r.type]))
-		panel.add_child(label_text("%s / %s\nPotência %d\nRecarga %.1f s\nAlcance %s\nAlvo: %s\n%.1f I · Preparo %.1f s"%([r.type,r.category,r.power,E.cooldown(r.cd,E.effective_stat(h,"speed")),r.range,TARGETS[r.target],r.cost,r.windup]),15))
-		var desc=label_text(r.desc+skill_resource_text(r)+(" · Raio "+str(r.radius) if r.radius>0 else ""),14)
-		desc.size_flags_vertical=Control.SIZE_EXPAND_FILL
+		var tag=label_text("%s · %s"%["NOVA" if c.kind=="nova" else "MELHORIA","★".repeat(level)],13,Color("#f3ce7c"),false)
+		tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		panel.add_child(tag)
+		var nameplate=label_text(r.icon+" "+r.name,17,TYPES[r.type])
+		nameplate.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		panel.add_child(nameplate)
+		panel.add_child(label_text("%s / %s\nPotência %d · Alcance %s\nRecarga %.1fs · Preparo %.1fs\n%.1f I · %s"%[r.type,r.category,r.power,r.range,E.cooldown(r.cd,E.effective_stat(h,"speed")),r.windup,r.cost,TARGETS[r.target]],13))
+		var description=r.desc+skill_resource_text(r)+(" · Raio "+str(r.radius) if r.radius>0 else "")
+		var desc=label_text(description,13)
+		desc.max_lines_visible=4
+		desc.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		panel.add_child(desc)
-		panel.add_child(btn("Escolher",choose_card.bind(i)))
+		face.tooltip_text=description
+		ignore_card_input(panel)
 
 func choose_card(index):
 	if g.choose_draft(index):
@@ -1143,9 +1249,60 @@ func restart():
 	tab_selected("Combate")
 
 func smoke():
-	select_deploy("yuina")
-	on_slot("S3")
 	await get_tree().process_frame
+	assert(map_view.size.is_equal_approx(size))
+	select_deploy("yuina")
+	var point=map_view.unit_pos(g.slots.S3)*map_view.camera_scale+map_view.camera_offset
+	var touch=InputEventScreenTouch.new()
+	touch.position=point
+	touch.pressed=true
+	get_viewport().push_input(touch,true)
+	touch=InputEventScreenTouch.new()
+	touch.position=point
+	touch.pressed=false
+	get_viewport().push_input(touch,true)
+	await get_tree().process_frame
+	assert(g.heroes.yuina.slot=="S3" and dock_skills.get_child_count()==1)
+	var original_scale=map_view.camera_scale
+	var first=InputEventScreenTouch.new()
+	first.pressed=true
+	first.position=Vector2(400,250)
+	get_viewport().push_input(first,true)
+	var second=InputEventScreenTouch.new()
+	second.index=1
+	second.pressed=true
+	second.position=Vector2(500,250)
+	get_viewport().push_input(second,true)
+	var drag=InputEventScreenDrag.new()
+	drag.index=1
+	drag.position=Vector2(560,250)
+	drag.relative=Vector2(60,0)
+	get_viewport().push_input(drag,true)
+	assert(map_view.camera_scale>original_scale)
+	for index in [0,1]:
+		var release=InputEventScreenTouch.new()
+		release.index=index
+		release.position=Vector2(400,250) if index==0 else Vector2(560,250)
+		get_viewport().push_input(release,true)
+	assert(selected=="yuina")
+	var prior_pan=map_view.camera_offset
+	var press=InputEventScreenTouch.new()
+	press.position=Vector2(400,230)
+	press.pressed=true
+	get_viewport().push_input(press,true)
+	var move=InputEventScreenDrag.new()
+	move.position=Vector2(440,250)
+	move.relative=Vector2(40,20)
+	get_viewport().push_input(move,true)
+	var up=InputEventScreenTouch.new()
+	up.position=move.position
+	get_viewport().push_input(up,true)
+	assert(map_view.camera_offset!=prior_pan and selected=="yuina")
+	map_view.reset_camera()
+	for hid in HERO_IDS:
+		var pic=cutout(hid).get_image()
+		assert(pic.get_pixel(0,0).a<0.01)
+		assert(pic.get_pixel(pic.get_width()/2,pic.get_height()/2).a>0.99)
 	advance_for_test(1.0)
 	show_sheet("yuina")
 	await get_tree().process_frame
@@ -1168,12 +1325,26 @@ func smoke():
 		assert(modal_kind=="draft" and draft_cards.get_child_count()==g.draft_opcoes.size())
 		assert(draft_cards is HBoxContainer)
 		for card_panel in draft_cards.get_children():
-			assert(card_panel.get_child(0).get_child(0) is TextureRect)
-		choose_card(0)
+			assert(card_panel is Button and card_panel.get_child(0).get_child(0) is TextureRect)
+			assert(card_panel.get_child(0).mouse_filter==Control.MOUSE_FILTER_IGNORE)
+		await get_tree().process_frame
+		var face=draft_cards.get_child(0)
+		assert(face.size.is_equal_approx(Vector2(222,345)))
+		var pt=face.get_global_rect().get_center()
+		var previous_choices=g.drago_choices.size()
+		for pressed in [true,false]:
+			var click=InputEventMouseButton.new()
+			click.button_index=MOUSE_BUTTON_LEFT
+			click.pressed=pressed
+			click.position=pt
+			click.global_position=pt
+			get_viewport().push_input(click,true)
+		assert(g.drago_choices.size()==previous_choices+1)
+		assert(modal_kind!="draft" or g.draft_hero!=null)
 	var fly=map_view.emit_attack_fx({"kind":"hit","skill":"pistol","x":60,"y":55,"from_x":30,"from_y":35})
 	var melee=map_view.emit_attack_fx({"kind":"hit","skill":"slash","x":50,"y":50,"from_x":48,"from_y":48})
 	assert(fly>0 and melee==0)
-	print("UI_SMOKE_OK seconds=",g.elapsed,"; cartas horizontais; projéteis")
+	print("UI_SMOKE_OK seconds=",g.elapsed,"; mapa integral; toque, pinça, pan, cartas clicáveis, retratos e projéteis")
 	await get_tree().process_frame
 	await get_tree().process_frame
 	get_tree().quit()

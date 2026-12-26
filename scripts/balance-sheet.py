@@ -102,6 +102,9 @@ CONST_LABELS = {
  "STRAIN_WINDOW":("Recursos","Descanso inicial de estresse","s"),"STRAIN_PERCENT":("Recursos","Dano da primeira repetição","% PV máximos"),
  "STRAIN_STEP":("Recursos","Aumento do descanso por repetição","s"),"BREATH_TAP_SECONDS":("Recursos","Avanço do Fôlego por toque","s"),
  "CHANNEL_TAP_INTERVAL":("Recursos","Intervalo mínimo dos toques de Fôlego","s"),
+ "INITIAL_MANUAL_MOVES":("Progressão","Manobras manuais inicialmente desbloqueadas","manobras"),
+ "SCOUT_GROUP_SIZE":("Ondas","Batedores por grupo","inimigos"),
+ "SCOUT_GROUP_GAP":("Ondas","Intervalo entre batedores do grupo","s"),
  "TOTAL_THREAT":("Ondas","Soma dos custos dos inimigos (derivada)","pontos")
 }
 GROUPS = {"HEROES","ENEMY","SKILLS","POSTURE_BONUS","PASSIVES","STATUS_DESC","WAVES","SLOTS","ROUTES"}
@@ -246,7 +249,12 @@ def validate(d,r):
     for k,obj in d["POSTURE_BONUS"].items():
         for evt,v in obj.items():num(v,0,100000,f"{k}/{evt}")
     # Validar pontuação de ameaça e saúde das métricas DRAGO.
-    total=sum(d["ENEMY"][k]["cost"] for wave in d["WAVES"] for k in wave)
+    num(d["INITIAL_MANUAL_MOVES"],0,5,"INITIAL_MANUAL_MOVES")
+    num(d["SCOUT_GROUP_SIZE"],1,20,"SCOUT_GROUP_SIZE")
+    num(d["SCOUT_GROUP_GAP"],0.1,100,"SCOUT_GROUP_GAP")
+    for k in ("INITIAL_MANUAL_MOVES","SCOUT_GROUP_SIZE"):
+        if not isinstance(d[k],int):raise ValueError(f"{k}: inteiro esperado")
+    total=sum(d["ENEMY"][k]["cost"]*(d["SCOUT_GROUP_SIZE"] if k=="scout" else 1) for wave in d["WAVES"] for k in wave)
     if d["TOTAL_THREAT"]!=total:raise ValueError(f"TOTAL_THREAT deve ser {total} (soma dos custos nas ondas)")
 
 def patch_data(src,old,new):

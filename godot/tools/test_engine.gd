@@ -2,6 +2,9 @@ extends SceneTree
 const E=preload("res://core/engine.gd")
 const D=preload("res://core/data.gd")
 const RNG=preload("res://core/rng.gd")
+func learn(h,mid,rank=1):
+	h.moves.append({"id":mid,"level":rank,"ready_at":0})
+
 func _initialize():
 	var r=RNG.new(42)
 	assert(abs(r.random()-0.6394267984578837)<1e-15)
@@ -15,6 +18,14 @@ func _initialize():
 		assert(h.hp+h.impact+h.armor+h.power+h.ward+h.speed==500)
 	var g=E.new()
 	assert(g.estado=="PREP")
+	for hero in g.heroes.values():assert(hero.moves.is_empty() and hero.basic_level==1)
+	assert(D.ENEMY.scout.hp==1)
+	assert(D.SCOUT_GROUP_SIZE==3)
+	assert(g.place_hero("S1","vikki"))
+	assert(g.pending.size()==18)
+	assert(g.pending.filter(func(row):return row[2]=="scout").size()==15)
+	assert(is_equal_approx(g.drago_trace[0][3],1.0))
+	g=E.new()
 	assert(g.place_hero("S1","vikki"))
 	assert(g.initiative==0.0)
 	assert(g.advance(0.4) and is_equal_approx(g.elapsed,0.4) and g.tick==0)
@@ -70,6 +81,8 @@ func _initialize():
 	assert(k.fallen and not t.place_hero("S1","krystal"))
 	# Windup and interruption charge initiative immediately, no automatic refund.
 	var a1=t.heroes.liz
+	learn(a1,"solar")
+	learn(a1,"paralysis")
 	t.spawn("guard","oeste")
 	var e1=t.enemies[-1]
 	e1.x=a1.x
@@ -110,6 +123,7 @@ func _initialize():
 	assert(not u.heroes.krystal.intent.is_empty() and u.tactics.spent_basic==1)
 	# Installation and trigger use actual positions and one-shot lifetime.
 	u.enemies=[]
+	learn(u.heroes.krystal,"trap")
 	assert(u.cast("krystal","trap",[u.heroes.krystal.x,u.heroes.krystal.y]))
 	u.advance(0.8)
 	assert(u.traps.size()==1)
@@ -147,6 +161,7 @@ func _initialize():
 	res.initiative=100
 	res.advance(0.2)
 	assert(res.heroes.krystal.ammo==39)
+	learn(res.heroes.krystal,"inferner")
 	res.heroes.krystal.ammo=0
 	res.heroes.krystal.intent={}
 	res.heroes.krystal.basic_at=0
@@ -154,9 +169,11 @@ func _initialize():
 	assert(res.heroes.krystal.intent.is_empty() and not res.is_ready(res.heroes.krystal,res.heroes.krystal.moves[0]))
 	assert(res.withdraw_hero("krystal"))
 	assert(res.place_hero("S2","krystal") and res.heroes.krystal.ammo==0)
-	# Liz starts with a ritual, uses Magic on other maneuvers and can accelerate channel.
+	# Liz learns a ritual, uses Magic on other maneuvers and can accelerate channel.
 	assert(res.place_hero("S3","liz"))
 	var l=res.heroes.liz
+	learn(l,"solar")
+	learn(l,"ritual")
 	l.magic=0
 	assert(not res.is_ready(l,l.moves[0]))
 	assert(res.cast("liz","ritual","liz"))
@@ -214,6 +231,7 @@ func _initialize():
 		breath.enemies=[]
 		breath.hold_basics=true
 		var ja=breath.heroes.james
+		learn(ja,"breath")
 		ja.shin=0
 		assert(ja.moves.any(func(m):return m.id=="breath"))
 		assert(breath.cast("james","breath","james"))
@@ -237,7 +255,7 @@ func _initialize():
 	var paid=E.new(52)
 	assert(paid.place_hero("S2","liz"))
 	paid.heroes.liz.magic=0
-	paid.heroes.liz.moves.filter(func(m):return m.id=="ritual")[0].level=2
+	learn(paid.heroes.liz,"ritual",2)
 	paid.initiative=1.0
 	assert(not paid.cast("liz","ritual","liz"))
 	paid.initiative=1.5

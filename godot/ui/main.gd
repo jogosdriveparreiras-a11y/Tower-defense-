@@ -4,7 +4,7 @@ const E=preload("res://core/engine.gd")
 const D=preload("res://core/data.gd")
 const MapUI=preload("res://ui/battle_map.gd")
 const SkillTile=preload("res://ui/skill_tile.gd")
-const RELEASE="3.5.0"
+const RELEASE="3.5.1"
 const HERO_IDS=["krystal","liz","vikki","yuina","tenma","cory","matt","james"]
 const APPROVED_PORTRAITS={"matt":preload("res://assets/portraits/matt.webp"),"james":preload("res://assets/portraits/james.webp"),"tenma":preload("res://assets/portraits/tenma.webp"),"cory":preload("res://assets/portraits/cory.webp"),"krystal":preload("res://assets/portraits/krystal.webp"),"liz":preload("res://assets/portraits/liz.webp"),"vikki":preload("res://assets/portraits/vikki.webp"),"yuina":preload("res://assets/portraits/yuina.webp")}
 const TYPES={"Físico":Color("#f0ad96"),"Energia":Color("#72e6ce"),"Místico":Color("#c8a6ff")}
@@ -37,7 +37,6 @@ var ritual_button
 var dock_quote
 var dock_portrait
 var dock_skills
-var main_stack
 var scroll
 var pages={}
 var tabs={}
@@ -47,16 +46,31 @@ var modal_kind=""
 var draft_cards
 var seed_entry
 var voice_player
-var fx_player
+var fx_players=[]
+var music_player:AudioStreamPlayer
+var music_enabled=true
+var sound_unlocked=false
+var music_volume=0.45
+var fx_volume=0.65
+var voice_volume=0.80
+var last_sound={}
+var last_wave=-1
+var roster_open=true
+var roster_panel
+var deploy_toggle
+var menu_panel
+var notice_panel
+var cancel_button
+var skill_tiles={}
+var skill_owner=""
+var audio_cache={}
 var voice_enabled=true
 var sfx_enabled=true
-var last_fx=0
 var last_quote=""
 var ready_before={}
 var seen_event=0
 var portraits:Texture2D
 var ui_elapsed=0.0
-var frame_margin
 
 func theme_box(color,border=Color("#365665"),radius=10):
 	var style=StyleBoxFlat.new()
@@ -72,17 +86,17 @@ func theme_box(color,border=Color("#365665"),radius=10):
 
 func create_theme():
 	var t=Theme.new()
-	t.default_font_size=18
+	t.default_font_size=17
 	t.default_font=ThemeDB.fallback_font
 	t.set_color("font_color","Label",Color("#e6f0f4"))
 	t.set_color("font_color","Button",Color("#e6f0f4"))
 	t.set_color("font_disabled_color","Button",Color("#8395a0"))
-	t.set_stylebox("normal","Button",theme_box(Color("#203c49")))
+	t.set_stylebox("normal","Button",theme_box(Color(0.035,0.09,0.13,0.92),Color("#45636e"),9))
 	t.set_stylebox("hover","Button",theme_box(Color("#30596a"),Color("#5be0c7")))
 	t.set_stylebox("pressed","Button",theme_box(Color("#265b56"),Color("#65e6bc")))
 	t.set_stylebox("disabled","Button",theme_box(Color("#182a35"),Color("#2c4653")))
 	t.set_stylebox("focus","Button",theme_box(Color("#274954"),Color("#78efd8")))
-	t.set_stylebox("panel","PanelContainer",theme_box(Color("#142833")))
+	t.set_stylebox("panel","PanelContainer",theme_box(Color(0.045,0.095,0.13,0.94),Color("#54717b"),10))
 	t.set_constant("separation","VBoxContainer",8)
 	t.set_constant("separation","HBoxContainer",8)
 	t.set_constant("h_separation","GridContainer",7)
@@ -135,175 +149,256 @@ func atlas(hid):
 	a.region=Rect2(Vector2(i%4,floori(i/4.0))*tile,tile)
 	return a
 
-func portrait_button(hid,caption,callback):
+func portrait_button(hid,caption,callback,compact=false):
 	var b=Button.new()
 	b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	b.custom_minimum_size=Vector2(110,143)
+	b.custom_minimum_size=Vector2(68,74) if compact else Vector2(110,143)
 	b.text=""
 	b.tooltip_text=D.HEROES[hid].name
 	b.pressed.connect(callback)
 	var box=VBoxContainer.new()
+	if compact:box.add_theme_constant_override("separation",2)
 	box.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	box.offset_left=7
-	box.offset_top=7
-	box.offset_right=-7
-	box.offset_bottom=-7
+	box.offset_left=4 if compact else 7
+	box.offset_top=4 if compact else 7
+	box.offset_right=-4 if compact else -7
+	box.offset_bottom=-4 if compact else -7
 	b.add_child(box)
 	var image=TextureRect.new()
 	image.texture=atlas(hid)
 	image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	image.custom_minimum_size=Vector2(60,91)
+	image.custom_minimum_size=Vector2(34,34) if compact else Vector2(60,91)
 	image.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	image.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	box.add_child(image)
-	var l=label_text(caption,15,Color("#e9f6f5"),false)
+	var l=label_text(caption,11 if compact else 15,Color("#e9f6f5"),false)
 	l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	l.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	box.add_child(l)
 	return [b,l,image]
 
+# The map itself retains the original 100 x 75 coordinate system, including all hit tests.
+# A decorative, dim extension of the terrain fills the periphery on wider screens.
+func pin(node,ax,ay,l,t,r,b):
+	node.anchor_left=ax
+	node.anchor_right=ax
+	node.anchor_top=ay
+	node.anchor_bottom=ay
+	node.offset_left=l
+	node.offset_top=t
+	node.offset_right=r
+	node.offset_bottom=b
+	node.grow_horizontal=Control.GROW_DIRECTION_BEGIN if ax==1.0 else Control.GROW_DIRECTION_END
+	node.grow_vertical=Control.GROW_DIRECTION_BEGIN if ay==1.0 else Control.GROW_DIRECTION_END
+
+func floating_panel(parent=null):
+	if parent==null:parent=self
+	var panel=PanelContainer.new()
+	var style=theme_box(Color(0.035,0.075,0.105,0.90),Color("#597581"),10)
+	style.shadow_color=Color(0,0,0,0.4)
+	style.shadow_size=5
+	style.shadow_offset=Vector2(0,3)
+	panel.add_theme_stylebox_override("panel",style)
+	parent.add_child(panel)
+	return panel
+
+func compact_button(text_value,callback):
+	var b=btn(text_value,callback)
+	b.custom_minimum_size.y=44
+	b.add_theme_font_size_override("font_size",14)
+	return b
+
 func _ready():
 	theme=create_theme()
 	portraits=load("res://assets/portraits.webp")
-	voice_player=AudioStreamPlayer.new()
-	add_child(voice_player)
-	fx_player=AudioStreamPlayer.new()
-	fx_player.volume_db=-10
-	add_child(fx_player)
-	var background=ColorRect.new()
-	background.color=Color("#0c1722")
-	background.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	add_child(background)
-	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var outer=MarginContainer.new()
-	frame_margin=outer
-	add_child(outer)
-	outer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	resized.connect(fit_content)
-	fit_content()
-	for side in ["left","right","top","bottom"]:
-		outer.add_theme_constant_override("margin_"+side,12)
-	main_stack=VBoxContainer.new()
-	main_stack.add_theme_constant_override("separation",9)
-	outer.add_child(main_stack)
-	var title_row=hbox(main_stack)
-	var titles=vbox(title_row)
-	titles.add_child(label_text("GAKKO CHIKARA TD",25,Color("#e9faf7"),false))
-	titles.add_child(label_text("Defesa tática · "+RELEASE+" · Godot",14,Color("#84b5bb"),false))
-	hud=label_text("",17,Color("#c6f5ee"),false)
-	hud.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	hud.size_flags_horizontal=Control.SIZE_SHRINK_END
-	title_row.add_child(hud)
-	var economy=hbox(main_stack)
-	var meter=vbox(economy)
-	initiative_label=label_text("Iniciativa",17,Color("#f5d789"))
-	meter.add_child(initiative_label)
+	setup_audio()
+	var terrain=TextureRect.new()
+	terrain.texture=load("res://assets/mapa1.jpg")
+	terrain.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	terrain.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	terrain.modulate=Color(0.26,0.36,0.39)
+	terrain.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	add_child(terrain)
+	terrain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	build_combat()
+	# Compact status plate, outside the playable center.
+	var status=floating_panel()
+	pin(status,0,0,10,10,220,10)
+	var status_col=vbox(status)
+	status_col.add_theme_constant_override("separation",4)
+	hud=label_text("",15,Color("#f3f8f6"),false)
+	status_col.add_child(hud)
+	initiative_label=label_text("",13,Color("#f5d789"),false)
+	status_col.add_child(initiative_label)
 	initiative_bar=ProgressBar.new()
 	initiative_bar.max_value=100
-	initiative_bar.custom_minimum_size.y=18
+	initiative_bar.custom_minimum_size.y=11
 	initiative_bar.show_percentage=false
-	initiative_bar.add_theme_stylebox_override("background",theme_box(Color("#233543"),Color("#47606c"),5))
-	initiative_bar.add_theme_stylebox_override("fill",theme_box(Color("#e4bc5e"),Color("#ffe29a"),5))
-	meter.add_child(initiative_bar)
-	savings_button=btn("Poupar básicos",toggle_savings)
-	savings_button.size_flags_horizontal=Control.SIZE_SHRINK_END
-	savings_button.tooltip_text="Suspende todos os ataques básicos para acumular Iniciativa. As manobras manuais continuam disponíveis."
-	economy.add_child(savings_button)
-	var tab_row=hbox(main_stack)
-	for name in ["Combate","Elenco","Balanceamento","Config"]:
-		var b=btn(name,tab_selected.bind(name))
-		b.add_theme_font_size_override("font_size",17)
-		tab_row.add_child(b)
-		tabs[name]=b
+	initiative_bar.add_theme_stylebox_override("background",theme_box(Color("#233543"),Color("#47606c"),4))
+	initiative_bar.add_theme_stylebox_override("fill",theme_box(Color("#e4bc5e"),Color("#ffe29a"),4))
+	status_col.add_child(initiative_bar)
+	savings_button=compact_button("Poupar básicos",toggle_savings)
+	savings_button.custom_minimum_size.y=36
+	savings_button.tooltip_text="Suspende ataques básicos para acumular Iniciativa; manobras manuais continuam disponíveis."
+	status_col.add_child(savings_button)
+	# Secondary views are overlays. They do not pause the simulation.
+	menu_panel=floating_panel()
+	var menu_col=vbox(menu_panel)
+	var menu_header=hbox(menu_col)
+	menu_header.add_child(label_text("Gakko Chikara TD · "+RELEASE,20,Color("#9ff2dc"),false))
+	var menu_close=compact_button("Voltar ao combate",tab_selected.bind("Combate"))
+	menu_close.size_flags_horizontal=Control.SIZE_SHRINK_END
+	menu_header.add_child(menu_close)
 	scroll=ScrollContainer.new()
 	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-	main_stack.add_child(scroll)
+	menu_col.add_child(scroll)
 	var body=vbox(scroll)
-	for name in ["Combate","Elenco","Config"]:
+	for name in ["Elenco","Config"]:
 		pages[name]=vbox(body)
-	build_combat()
 	build_roster()
 	build_config()
-	dock=PanelContainer.new()
-	dock.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	main_stack.add_child(dock)
+	# Bottom-right selected character command cluster.
+	dock=floating_panel()
+	pin(dock,1,1,-216,-12,-10,-12)
 	var dv=vbox(dock)
+	dv.add_theme_constant_override("separation",5)
 	var dr=hbox(dv)
+	dr.add_theme_constant_override("separation",5)
 	var details=vbox(dr)
-	dock_header=label_text("",21)
+	details.add_theme_constant_override("separation",3)
+	dock_header=label_text("",16,Color.WHITE,false)
 	details.add_child(dock_header)
-	dock_hp=label_text("",15,Color("#93efab"))
+	dock_hp=label_text("",13,Color("#a4efad"),false)
 	details.add_child(dock_hp)
-	dock_resource=label_text("",15,Color("#f7d58b"))
+	dock_resource=label_text("",12,Color("#ffe0a2"),true)
+	dock_resource.custom_minimum_size.x=100
 	details.add_child(dock_resource)
-	ritual_button=btn("Acelerar ritual + Magia",tap_ritual)
-	details.add_child(ritual_button)
-	dock_passive=label_text("",14,Color("#a8d5d9"))
-	details.add_child(dock_passive)
-	dock_quote=label_text("",14,Color("#e5d5af"))
-	details.add_child(dock_quote)
-	withdraw_button=btn("Retirar · 10 I",withdraw_selected)
-	details.add_child(withdraw_button)
-	var close=btn("×",close_dock)
-	close.size_flags_horizontal=Control.SIZE_SHRINK_END
-	close.custom_minimum_size=Vector2(44,44)
-	dr.add_child(close)
 	dock_portrait=Button.new()
-	dock_portrait.custom_minimum_size=Vector2(90,90)
+	dock_portrait.custom_minimum_size=Vector2(56,56)
 	dock_portrait.expand_icon=true
 	dock_portrait.pressed.connect(func():show_sheet(selected))
 	dock_portrait.tooltip_text="Abrir ficha e pausar"
 	dr.add_child(dock_portrait)
+	dock_passive=label_text("",12,Color("#a8d5d9"))
+	dock_passive.visible=false
+	dv.add_child(dock_passive)
+	dock_quote=label_text("",12,Color("#e5d5af"))
+	dock_quote.max_lines_visible=1
+	dock_quote.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	dv.add_child(dock_quote)
+	ritual_button=compact_button("Acelerar",tap_ritual)
+	dv.add_child(ritual_button)
+	var row=hbox(dv)
+	withdraw_button=compact_button("Retirar · 10 I",withdraw_selected)
+	withdraw_button.custom_minimum_size.y=36
+	row.add_child(withdraw_button)
+	var close=compact_button("×",close_dock)
+	close.size_flags_horizontal=Control.SIZE_SHRINK_END
+	close.custom_minimum_size=Vector2(38,36)
+	row.add_child(close)
 	dock_skills=GridContainer.new()
-	dock_skills.columns=5
+	dock_skills.columns=3
+	dock_skills.add_theme_constant_override("h_separation",4)
+	dock_skills.add_theme_constant_override("v_separation",4)
 	dv.add_child(dock_skills)
+	# The top-right menu remains reachable in either secondary view.
+	var tools_row=HBoxContainer.new()
+	tools_row.add_theme_constant_override("separation",5)
+	add_child(tools_row)
+	pin(tools_row,1,0,-315,10,-10,54)
+	for item in [["Elenco","Elenco"],["DRAGO","Balanceamento"],["Config","Config"]]:
+		var b=compact_button(item[0],tab_selected.bind(item[1]))
+		tools_row.add_child(b)
+		tabs[item[1]]=b
+	var fullscreen=compact_button("⛶",toggle_fullscreen)
+	fullscreen.custom_minimum_size.x=48
+	fullscreen.tooltip_text="Tela cheia"
+	tools_row.add_child(fullscreen)
+	# Menu must cover the battlefield controls, but not the top navigation.
+	move_child(menu_panel,tools_row.get_index()-1)
+	resized.connect(fit_content)
+	fit_content()
 	tab_selected("Combate")
 	refresh()
 	if OS.has_feature("web"):
 		call_parent("gakkoReady",RELEASE)
-	# Test mode exercises local scene in headless environment without sending telemetry.
 	if "--ui-smoke" in OS.get_cmdline_user_args():
 		call_deferred("smoke")
 
 func fit_content():
-	var pad=max(0.0,(size.x-920.0)/2.0)
-	frame_margin.offset_left=pad
-	frame_margin.offset_right=-pad
+	if not is_instance_valid(map_view):
+		return
+	var extent=Vector2(minf(size.x,size.y*4.0/3.0),minf(size.y,size.x*0.75))
+	map_view.position=Vector2(maxf(0,minf((size.x-extent.x)/2,size.x-extent.x-164)),(size.y-extent.y)/2)
+	map_view.size=extent
+	if is_instance_valid(menu_panel):
+		var width=minf(size.x-36,740)
+		menu_panel.position=Vector2((size.x-width)/2,66)
+		menu_panel.size=Vector2(width,maxf(220,size.y-80))
+	if is_instance_valid(notice_panel):
+		var width=minf(480,maxf(220,size.x-400))
+		notice_panel.anchor_left=0.5
+		notice_panel.anchor_right=0.5
+		notice_panel.anchor_top=1
+		notice_panel.anchor_bottom=1
+		notice_panel.offset_left=-width/2
+		notice_panel.offset_right=width/2
+		notice_panel.offset_top=-12
+		notice_panel.offset_bottom=-12
+		notice_panel.grow_vertical=Control.GROW_DIRECTION_BEGIN
 
 func build_combat():
-	var page=pages.Combate
 	map_view=MapUI.new()
 	map_view.g=g
-	map_view.custom_minimum_size=Vector2(0,520)
-	map_view.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	add_child(map_view)
 	map_view.slot_pressed.connect(on_slot)
 	map_view.enemy_pressed.connect(on_enemy)
 	map_view.area_pressed.connect(on_area)
 	map_view.sword_pressed.connect(on_sword)
-	page.add_child(map_view)
-	var panel=card(page)
-	instruction=label_text("",17,Color("#9cf2dc"))
-	panel.add_child(instruction)
-	enemy_hint=label_text("",14,Color("#ffcf86"))
-	panel.add_child(enemy_hint)
-	var cancel=btn("Cancelar seleção",cancel_selection)
-	panel.add_child(cancel)
-	var roster_panel=card(page)
-	roster_panel.add_child(label_text("Implantar · 20 I",20))
+	notice_panel=floating_panel()
+	var info=vbox(notice_panel)
+	info.add_theme_constant_override("separation",3)
+	instruction=label_text("",15,Color("#c0f9e8"))
+	instruction.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	info.add_child(instruction)
+	enemy_hint=label_text("",12,Color("#ffcf86"))
+	info.add_child(enemy_hint)
+	log_label=label_text("",12,Color("#c2d5db"))
+	log_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	info.add_child(log_label)
+	cancel_button=compact_button("Cancelar alvo",cancel_selection)
+	info.add_child(cancel_button)
+	# Deployment palette floats at the left thumb. It collapses after placing a character.
+	deploy_toggle=compact_button("Implantar · 20 I",toggle_roster)
+	add_child(deploy_toggle)
+	pin(deploy_toggle,0,1,10,-56,166,-10)
+	roster_panel=floating_panel()
+	pin(roster_panel,0,1,10,-63,166,-63)
+	var rv=vbox(roster_panel)
+	rv.add_theme_constant_override("separation",4)
 	var grid=GridContainer.new()
-	grid.columns=4
-	roster_panel.add_child(grid)
+	grid.columns=2
+	grid.add_theme_constant_override("h_separation",4)
+	grid.add_theme_constant_override("v_separation",4)
+	rv.add_child(grid)
 	for hid in HERO_IDS:
-		var row=portrait_button(hid,D.HEROES[hid].name,select_deploy.bind(hid))
+		var row=portrait_button(hid,D.HEROES[hid].name,select_deploy.bind(hid),true)
 		grid.add_child(row[0])
 		roster[hid]=row
-	var event_panel=card(page)
-	event_panel.add_child(label_text("Eventos",20))
-	log_label=label_text("0 abatidos · 0 fugas",14,Color("#a6c5ca"))
-	event_panel.add_child(log_label)
+
+func toggle_roster():
+	roster_open=not roster_open
+	refresh()
+
+func toggle_fullscreen():
+	if OS.has_feature("web"):
+		call_parent("gakkoFullscreen","")
+	else:
+		var mode=DisplayServer.window_get_mode()
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if mode==DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 
 func build_roster():
 	var page=pages.Elenco
@@ -331,21 +426,111 @@ func build_config():
 	seed_entry.custom_minimum_size.y=48
 	p.add_child(seed_entry)
 	p.add_child(btn("Nova partida",restart))
-	var vb=CheckButton.new()
-	vb.text="Vozes"
-	vb.button_pressed=true
-	vb.toggled.connect(func(enabled):voice_enabled=enabled; if_not_voice(enabled))
-	p.add_child(vb)
-	var sb=CheckButton.new()
-	sb.text="Efeitos sonoros"
-	sb.button_pressed=true
-	sb.toggled.connect(func(enabled):sfx_enabled=enabled)
-	p.add_child(sb)
+	audio_option(p,"Música",music_enabled,music_volume,"music")
+	audio_option(p,"Efeitos sonoros",sfx_enabled,fx_volume,"fx")
+	audio_option(p,"Vozes",voice_enabled,voice_volume,"voice")
 	p.add_child(label_text("Iniciativa: 0,5/s e bônus maiores de Posturas. Todos os ataques custam Iniciativa. Recursos individuais não reiniciam na reserva. Implantar 20, retirar 10; máximo de 4 heróis. Os mortos não voltam; retirar preserva PV e recargas. Preparações podem ser interrompidas. O relógio só pausa em fichas e cartas.",16,Color("#a8c5cf")))
 
-func if_not_voice(enabled):
-	if not enabled:
-		voice_player.stop()
+func setup_audio():
+	var config=ConfigFile.new()
+	if config.load("user://audio.cfg")==OK:
+		music_enabled=config.get_value("audio","music_enabled",true)
+		sfx_enabled=config.get_value("audio","fx_enabled",true)
+		voice_enabled=config.get_value("audio","voice_enabled",true)
+		music_volume=clampf(config.get_value("audio","music_volume",0.45),0,1)
+		fx_volume=clampf(config.get_value("audio","fx_volume",0.65),0,1)
+		voice_volume=clampf(config.get_value("audio","voice_volume",0.8),0,1)
+	music_player=AudioStreamPlayer.new()
+	add_child(music_player)
+	var stream=load("res://assets/music/battle.ogg")
+	stream.loop=true
+	music_player.stream=stream
+	voice_player=AudioStreamPlayer.new()
+	add_child(voice_player)
+	for i in range(6):
+		var player=AudioStreamPlayer.new()
+		add_child(player)
+		fx_players.append(player)
+	apply_audio()
+
+func save_audio():
+	var c=ConfigFile.new()
+	for entry in [["music_enabled",music_enabled],["fx_enabled",sfx_enabled],["voice_enabled",voice_enabled],["music_volume",music_volume],["fx_volume",fx_volume],["voice_volume",voice_volume]]:
+		c.set_value("audio",entry[0],entry[1])
+	c.save("user://audio.cfg")
+
+func audio_db(value,headroom=0.0):
+	return linear_to_db(maxf(value,0.0001))+headroom
+
+func apply_audio():
+	music_player.volume_db=audio_db(music_volume,-3)
+	voice_player.volume_db=audio_db(voice_volume)
+	for player in fx_players:
+		player.volume_db=audio_db(fx_volume,-7)
+	if music_enabled and sound_unlocked:
+		if not music_player.playing:
+			music_player.play()
+	else:
+		music_player.stop()
+	if not sfx_enabled:
+		for player in fx_players:player.stop()
+	if not voice_enabled:voice_player.stop()
+
+func _input(event):
+	# Browsers allow audio only after the first deliberate touch/click.
+	if not sound_unlocked and ((event is InputEventMouseButton and event.pressed) or (event is InputEventScreenTouch and event.pressed) or (event is InputEventKey and event.pressed)):
+		sound_unlocked=true
+		apply_audio()
+
+func audio_option(parent,title,enabled,value,kind):
+	var row=hbox(parent)
+	var toggle=CheckButton.new()
+	toggle.text=title
+	toggle.button_pressed=enabled
+	toggle.custom_minimum_size=Vector2(175,44)
+	row.add_child(toggle)
+	var slider=HSlider.new()
+	slider.min_value=0
+	slider.max_value=1
+	slider.step=0.05
+	slider.value=value
+	slider.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	slider.custom_minimum_size.y=44
+	row.add_child(slider)
+	toggle.toggled.connect(func(on):
+		match kind:
+			"music":music_enabled=on
+			"fx":sfx_enabled=on
+			"voice":voice_enabled=on
+		apply_audio()
+		save_audio())
+	slider.value_changed.connect(func(amount):
+		match kind:
+			"music":music_volume=amount
+			"fx":fx_volume=amount
+			"voice":voice_volume=amount
+		apply_audio()
+		save_audio())
+
+func play_sfx(name):
+	if not sfx_enabled or not sound_unlocked:
+		return
+	var now=Time.get_ticks_msec()
+	if now-int(last_sound.get(name,-1000))<120:
+		return
+	var stream=audio_cache.get(name)
+	if stream==null:
+		var path="res://assets/fx/"+name+".mp3"
+		if not ResourceLoader.exists(path):
+			return
+		stream=load(path)
+		audio_cache[name]=stream
+	for player in fx_players:
+		if not player.playing:
+			player.stream=stream
+			player.play()
+			last_sound[name]=now
+			return
 
 func tab_selected(name):
 	if name=="Balanceamento":
@@ -355,6 +540,7 @@ func tab_selected(name):
 			OS.shell_open("https://gakko-chikara-td.vercel.app/?balance=1")
 		return
 	tab=name
+	menu_panel.visible=name!="Combate"
 	for k in pages:
 		pages[k].visible=k==name
 	for k in tabs:
@@ -374,6 +560,7 @@ func call_parent(method,payload):
 				"gakkoAbandon":parent_window.gakkoAbandon()
 				"gakkoShowBalance":parent_window.gakkoShowBalance()
 				"gakkoReady":parent_window.gakkoReady(payload)
+				"gakkoFullscreen":parent_window.gakkoFullscreen()
 
 func capture():
 	if OS.has_feature("web") and not g.drago_waves.is_empty():
@@ -464,9 +651,19 @@ func withdraw_selected():
 		after_change()
 
 func select_deploy(hid):
+	if g.heroes[hid].slot!=null:
+		selected=hid
+		deploying=""
+		targeting=""
+		rescue_target=""
+		roster_open=false
+		say(hid,0)
+		refresh()
+		return
 	if not g.slots.values().any(func(s):return g.can_deploy(hid,s.id)):
 		return
 	deploying=hid
+	roster_open=false
 	rescue_target=""
 	selected=""
 	targeting=""
@@ -516,6 +713,8 @@ func on_slot(sid):
 		if g.place_hero(sid,hid):
 			selected=hid
 			deploying=""
+			roster_open=false
+			play_sfx("deploy")
 			say(hid,0)
 			after_change()
 		else:
@@ -570,6 +769,9 @@ func say(hid,which):
 			voice_player.play()
 
 func play_events():
+	if g.estado=="EM_ONDA" and g.onda_idx!=last_wave:
+		last_wave=g.onda_idx
+		play_sfx("wave")
 	for h in g.heroes.values():
 		var ready=g.ready_hero(h)
 		if ready and not ready_before.get(h.id,false):
@@ -579,12 +781,28 @@ func play_events():
 		if ev.id<=seen_event:
 			continue
 		seen_event=ev.id
-		if ev.kind=="hit" and sfx_enabled and Time.get_ticks_msec()-last_fx>=150:
-			var path="res://assets/fx/"+ev.get("effect","impact")+".mp3"
-			if ResourceLoader.exists(path):
-				fx_player.stream=load(path)
-				fx_player.play()
-				last_fx=Time.get_ticks_msec()
+		var profile=MapUI.FX_PROFILES.get(ev.get("skill",""),ev.get("effect","impact"))
+		var fx={
+			"bullet":"gun","heavy_bullet":"gun","arrow":"bow","solar_arrow":"bow",
+			"shuriken":"shuriken","fireball":"fire","fire_dome":"fire",
+			"wind":"wind","wind_blade":"wind","wind_dome":"wind",
+			"red_slash":"slash","dark_slash":"slash","life_slash":"slash",
+			"fist":"impact","kick":"impact","throw":"impact","grapple":"impact",
+			"psychic":"energy","energy_bolt":"energy","electric":"energy",
+			"rune":"mystic","curse":"mystic","time_rune":"mystic","teleport":"mystic",
+			"heal":"mystic","buff":"mystic","shield":"shield","trap":"impact","shockwave":"impact"
+		}.get(profile,ev.get("effect","impact"))
+		if ev.kind=="hit":
+			var defense=ev.get("defense","")
+			if defense in ["dodge","teleport"]:fx="dodge"
+			elif defense=="block":fx="shield"
+			play_sfx(fx)
+		elif ev.kind=="cast":
+			var move=D.SKILLS.get(ev.get("skill",""),{})
+			if move.get("kind","") in ["heal","shield","buff","dome"] or move.get("target","")=="area":
+				play_sfx(fx)
+		elif ev.kind=="status" and ev.get("label","")=="Premonição":
+			play_sfx("mystic")
 
 func free_children(node):
 	for child in node.get_children():
@@ -594,10 +812,10 @@ func free_children(node):
 func refresh():
 	if hud==null or dock==null:
 		return
-	hud.text="%d vidas · Onda %d/5\n%02d:%02d · %d/4 heróis"%[g.vidas,g.onda_idx+1,floori(g.elapsed/60.0),floori(g.elapsed)%60,g.active().size()]
+	hud.text="♥ %d  ·  ONDA %d/5\n%02d:%02d  ·  %d/4 heróis"%[g.vidas,g.onda_idx+1,floori(g.elapsed/60.0),floori(g.elapsed)%60,g.active().size()]
 	initiative_bar.value=g.initiative
-	initiative_label.text="Iniciativa %.1f/100  ·  %d/8 vivos"%[g.initiative,8-g.tactics.deaths]
-	savings_button.text="Básicos: OFF" if g.hold_basics else "Poupar básicos"
+	initiative_label.text="INI %.1f/100 · %d/8 vivos"%[g.initiative,8-g.tactics.deaths]
+	savings_button.text="Básicos: suspensos" if g.hold_basics else "Poupar básicos"
 	savings_button.modulate=Color("#f7d38a") if g.hold_basics else Color.WHITE
 	if selected!="" and g.heroes[selected].slot==null:
 		close_dock()
@@ -619,9 +837,11 @@ func refresh():
 	elif deploying!="":
 		instruction.text=D.HEROES[deploying].name+" · toque em um slot livre."
 	elif g.estado=="PREP":
-		instruction.text="Escolha um herói e toque em um slot para começar."
+		instruction.text="Escolha um herói e toque em uma plataforma."
 	else:
-		instruction.text="Toque na espada caída para recuperá-la." if selected=="matt" and not g.heroes.matt.dropped_swords.is_empty() else "Toque no sprite para selecionar manobras. Retrato: ficha."
+		instruction.text="Toque na espada caída para recuperá-la." if selected=="matt" and not g.heroes.matt.dropped_swords.is_empty() else ""
+	instruction.visible=instruction.text!=""
+	cancel_button.visible=targeting!="" or deploying!=""
 	var inspected=g.enemies.filter(func(e):return e.id==map_view.inspected_enemy)
 	enemy_hint.text=""
 	if not inspected.is_empty():
@@ -643,29 +863,32 @@ func refresh():
 	for hid in HERO_IDS:
 		var h=g.heroes[hid]
 		var available=g.slots.values().any(func(s):return g.can_deploy(hid,s.id))
-		roster[hid][0].disabled=not available
-		roster[hid][0].modulate=Color("#77ffdc") if deploying==hid else Color.WHITE
-		roster[hid][2].modulate=Color(0.35,0.35,0.39) if h.slot==null and not available else Color.WHITE
-		var status="MORTO" if h.fallen else ("Em campo" if h.slot!=null else ("Res. %dPV"%h.hp))
-		if not h.fallen:
-			if hid=="krystal":status+=" · %dB"%h.ammo
-			elif hid=="liz":status+=" · %.0fM"%h.magic
-			elif hid in ["vikki","james"]:status+=" · %.0fS"%h.shin
+		roster[hid][0].disabled=not available and h.slot==null
+		roster[hid][0].modulate=Color("#77ffdc") if deploying==hid or selected==hid else Color.WHITE
+		roster[hid][2].modulate=Color(0.35,0.35,0.39) if (h.slot==null and not available) or (h.slot!=null and not g.ready_hero(h)) else Color.WHITE
+		var status="MORTO" if h.fallen else ("Em campo" if h.slot!=null else ("%d PV"%h.hp))
+
 		roster[hid][1].text="%s\n%s"%[h.name,status]
-	log_label.text="%d abatidos · %d fugas\n"%[g.total_abates,g.total_fugas]+"\n".join(PackedStringArray(g.log_events.slice(max(0,g.log_events.size()-5))))
+	log_label.text="%d abates · %d fugas"%[g.total_abates,g.total_fugas]
+	enemy_hint.visible=enemy_hint.text!=""
+	notice_panel.visible=tab=="Combate"
+	deploy_toggle.visible=tab=="Combate"
+	roster_panel.visible=roster_open and tab=="Combate" and deploying==""
+	deploy_toggle.text="Fechar elenco" if roster_panel.visible else "Implantar · 20 I"
+	deploy_toggle.modulate=Color("#8befca") if g.initiative>=D.DEPLOY_COST and g.active().size()<D.MAX_ACTIVE else Color.WHITE
 	dock.visible=selected!="" and tab=="Combate"
 	if dock.visible:
 		var h=g.heroes[selected]
-		dock_header.text=h.name+" · Nv. "+str(h.level)+" · "+h.type
+		dock_header.text=h.name+" · "+str(h.level)
 		dock_header.add_theme_color_override("font_color",TYPES[h.type])
-		dock_hp.text="PV %.1f/%d  ·  Barreira %.1f  ·  Retidos %d/4"%[h.hp,h.hp_max,h.shield,g.count_blocked(h)]
-		dock_resource.text=resource_text(h)
+		dock_hp.text="PV %.0f/%d"%[h.hp,h.hp_max]
+		dock_resource.text=compact_resource(h)
 		var channel_mode=h.channel.get("mode","")
 		ritual_button.visible=channel_mode in ["ritual","breath"]
 		ritual_button.text="Acelerar Fôlego" if channel_mode=="breath" else "Acelerar ritual + Magia"
 		ritual_button.disabled=not ritual_button.visible or g.elapsed+0.000001<h.channel.get("tap_at",0) or (channel_mode=="ritual" and h.magic>=D.MAGIC_MAX)
 		dock_passive.text=D.PASSIVES[h.passive][0]+" · "+g.passive_note(h)+" · "+defense_text(h)+(" · "+", ".join(PackedStringArray(h.negative.keys())) if not h.negative.is_empty() else "")
-		dock_quote.text=last_quote
+		dock_quote.text=last_quote if last_quote.begins_with(h.name+":") else ""
 		if not h.intent.is_empty():
 			dock_quote.text="Preparando %s · %.1f s"%[h.intent.label,maxf(0,h.intent.end-g.elapsed)]
 		elif not h.channel.is_empty():
@@ -677,13 +900,16 @@ func refresh():
 		withdraw_button.disabled=g.initiative<D.WITHDRAW_COST or g.estado!="EM_ONDA"
 		dock_portrait.icon=atlas(h.id)
 		dock_portrait.modulate=Color(0.42,0.42,0.48) if not g.ready_hero(h) else Color.WHITE
-		free_children(dock_skills)
+		dock_quote.visible=dock_quote.text!=""
+		var mids=[h.basic_id]
+		for move in h.moves:mids.append(move.id)
+		if skill_owner!=h.id or skill_tiles.keys()!=mids:
+			free_children(dock_skills)
+			skill_tiles={}
+			skill_owner=h.id
 		add_skill_tile(h,h.basic_id,h.basic_level,h.basic_at,false,true)
 		for move in h.moves:
 			add_skill_tile(h,move.id,move.level,move.ready_at,g.is_ready(h,move),false)
-		for mid in h.skills:
-			if not h.moves.any(func(m):return m.id==mid):
-				add_skill_tile(h,mid,0,0,false,false)
 	if g.estado=="DRAFT" and not sheet_open and modal_kind!="draft":
 		show_draft()
 	elif g.estado in ["VITORIA","DERROTA"] and not final_open and not sheet_open:
@@ -691,7 +917,12 @@ func refresh():
 
 func add_skill_tile(h,mid,level,ready_at,available,automatic):
 	var sk=E.rank_skill(D.SKILLS[mid],max(1,level))
-	var b=SkillTile.new()
+	var b=skill_tiles.get(mid)
+	if b==null:
+		b=SkillTile.new()
+		b.pressed.connect(choose_move.bind(mid))
+		skill_tiles[mid]=b
+		dock_skills.add_child(b)
 	b.title_text=sk.name
 	b.symbol=sk.icon
 	b.stars=level
@@ -715,8 +946,17 @@ func add_skill_tile(h,mid,level,ready_at,available,automatic):
 	b.disabled=automatic or (not available and not tapping) or (tapping and g.elapsed+0.000001<h.channel.tap_at)
 	b.active_target=mid==targeting
 	b.tooltip_text=sk.name+" · "+sk.type+"/"+sk.category+" · Potência "+str(sk.power)+" · %.1f I · %.1f s de preparo · "%[sk.cost,sk.windup]+str(sk.desc)+skill_resource_text(sk)
-	b.pressed.connect(choose_move.bind(mid))
-	dock_skills.add_child(b)
+	b.queue_redraw()
+
+func compact_resource(h):
+	match h.id:
+		"krystal":return "Balas %d/%d"%[h.ammo,D.AMMO_MAX]
+		"liz":return "Magia %.0f/%.0f"%[h.magic,D.MAGIC_MAX]
+		"vikki","james":return "Shin %.0f/%.0f"%[h.shin,D.SHIN_MAX]
+		"cory","yuina":return "Estresse %d · %.1fs"%[h.strain_level,maxf(0,h.strain_until-g.elapsed)]
+		"matt":return "Espadas no chão: %d"%h.dropped_swords.size()
+		"tenma":return "Barreira %.0f"%h.shield
+	return ""
 
 func remove_modal():
 	if is_instance_valid(modal):
@@ -846,7 +1086,7 @@ func show_draft():
 		var panel=card(cards_row)
 		panel.get_parent().size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		panel.get_parent().size_flags_vertical=Control.SIZE_FILL
-		panel.get_parent().custom_minimum_size.x=168
+		panel.get_parent().custom_minimum_size.x=170
 		var float_style=theme_box(Color("#203549"),TYPES[r.type],13)
 		float_style.set_border_width_all(2)
 		float_style.shadow_color=Color(0,0,0,0.65)
@@ -857,7 +1097,7 @@ func show_draft():
 		portrait.texture=atlas(c.hero_id)
 		portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 		portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		portrait.custom_minimum_size=Vector2(100,117)
+		portrait.custom_minimum_size=Vector2(80,90)
 		panel.add_child(portrait)
 		var owner=label_text(D.HEROES[c.hero_id].name,15,Color("#e4e9eb"))
 		owner.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -896,6 +1136,8 @@ func restart():
 	last_quote=""
 	ready_before={}
 	seen_event=0
+	last_wave=-1
+	roster_open=true
 	map_view.clear_effects()
 	remove_modal()
 	tab_selected("Combate")

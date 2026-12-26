@@ -32,7 +32,6 @@ func _ready():
 	resized.connect(_size_changed)
 
 func _size_changed():
-	custom_minimum_size.y=round(size.x*0.75)
 	queue_redraw()
 
 func pos_xy(x,y):

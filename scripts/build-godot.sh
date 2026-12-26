@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 # Git integration builds and publishes the same project on every release.
+python3 scripts/balance-sheet.py check
+# Optional authenticated read-only live check. No runtime dependency on Google.
+if [[ -n "${GAKKO_SHEETS_TOKEN:-}" ]]; then python3 scripts/balance-sheet.py check --online; fi
 GODOT_BIN="$(python3 scripts/install-godot.py)"
 export GODOT_BIN
 node tests/version-guard.js

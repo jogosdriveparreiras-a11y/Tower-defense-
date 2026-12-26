@@ -15,12 +15,22 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Validar snapshot de balanceamento
+        run: |
+          python3 scripts/balance-sheet.py check
+          python3 tests/test_balance_sheet.py
       - name: Validar registro imutável de versão
         run: node tests/version-guard.js "${{ github.event.before || github.event.pull_request.base.sha }}"
       - name: Identificar se a release exige testes de jogo e simulações
         id: policy
+        env:
+          BASE: ${{ github.event.before || github.event.pull_request.base.sha }}
         run: |
-          node --input-type=module -e 'import {CURRENT_RELEASE} from "./lib/drago-version.js"; console.log("run="+(!CURRENT_RELEASE.benchmarkReference))' >> "$GITHUB_OUTPUT"
+          if [[ -n "$BASE" ]] && git cat-file -e "$BASE^{commit}" 2>/dev/null && git diff --quiet "$BASE" HEAD -- lib/drago-version.js; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            node --input-type=module -e 'import {CURRENT_RELEASE} from "./lib/drago-version.js"; console.log("run="+(!CURRENT_RELEASE.benchmarkReference))' >> "$GITHUB_OUTPUT"
+          fi
       - if: steps.policy.outputs.run == 'true'
         run: npm test
       - name: Instalar Godot e template Web
